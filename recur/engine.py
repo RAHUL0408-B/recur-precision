@@ -13,7 +13,7 @@ from .model import Freq, Rule
 from .parser import parse
 from .errors import ValidationError
 from .validate import dtstart_kind, validate
-from .zones import UTC, resolve_local
+from .zones import UTC, instant as _instant, resolve_local
 
 _ONE_DAY = dt.timedelta(days=1)
 
@@ -124,13 +124,14 @@ def _times(rule, start):
 
 
 def _setpos(cands, positions):
+    """Pick 1-based (negative: from the end) positions of a sorted list."""
     out = set()
     size = len(cands)
     for p in positions:
         i = p - 1 if p > 0 else size + p
         if 0 <= i < size:
-            out.add(cands[i])
-    return sorted(out)
+            out.add(i)
+    return [cands[i] for i in sorted(out)]
 
 
 def expand(rule, dtstart, tz=None, budget=None):
@@ -193,7 +194,7 @@ def expand(rule, dtstart, tz=None, budget=None):
                 return
             # A skipped local day (e.g. Samoa 2011) can make two wall-clock
             # times resolve to the same instant; instances count once.
-            if last is not None and out <= last:
+            if last is not None and _instant(out) <= _instant(last):
                 continue
             if until is not None:
                 cmp = out if kind != "date" else out.date()

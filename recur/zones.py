@@ -37,3 +37,12 @@ def resolve_local(naive, tz):
     """Attach `tz` to a naive wall-clock time using the RFC policy."""
     aware = naive.replace(tzinfo=tz, fold=0)
     return aware.astimezone(UTC).astimezone(tz)
+
+
+def instant(value):
+    """UTC instant of an aware datetime. Comparing two datetimes of the SAME
+    zone ignores `fold` in Python, so the second 01:30 of a DST overlap would
+    look equal to the first; comparing UTC instants does not."""
+    if isinstance(value, dt.datetime) and value.tzinfo is not None:
+        return value.astimezone(UTC)
+    return value
