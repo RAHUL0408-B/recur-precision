@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>recur: live demo (RFC 5545 recurrence rules)</title>
+<style>
+  :root { --bg:#0e1116; --panel:#161b22; --line:#2d333b; --text:#e6edf3; --dim:#8b949e;
+          --accent:#58a6ff; --ok:#3fb950; --bad:#f85149; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  p.lead { color:var(--dim); margin:0 0 16px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  label { display:block; font-size:.85rem; color:var(--dim); margin:0 0 4px; }
+  input { width:100%; padding:8px 10px; background:var(--bg); color:var(--text);
+          border:1px solid var(--line); border-radius:6px; font:14px ui-monospace,Consolas,monospace; }
+  input:focus-visible, button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .grid { display:grid; gap:12px; grid-template-columns:2fr 1.2fr 1.2fr 80px; }
+  @media (max-width:700px) { .grid { grid-template-columns:1fr 1fr; } .grid > :first-child { grid-column:1 / -1; } }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:end; }
+  button { padding:8px 14px; background:var(--bg); color:var(--text); border:1px solid var(--line);
+           border-radius:6px; cursor:pointer; font:inherit; }
+  button.primary { background:var(--accent); color:#0b1320; border-color:var(--accent); font-weight:600; }
+  button:disabled { opacity:.5; cursor:wait; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .chip { font-size:.85rem; padding:4px 10px; border-radius:999px; }
+  pre { margin:0; padding:12px; background:#010409; border:1px solid var(--line); border-radius:6px;
+        overflow:auto; max-height:420px; font:13px/1.45 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  #status { font-size:.9rem; color:var(--dim); margin:0 0 12px; }
+  .pass { color:var(--ok); } .fail { color:var(--bad); }
+  .note { color:var(--dim); font-size:.85rem; margin-top:8px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>recur: live demo</h1>
+  <p class="lead">A strict RFC 5545 recurrence-rule engine. This page runs the <b>real</b> Python
+    package from this repository in your browser (Pyodide). Nothing is sent to a server.
+    <a href="https://github.com/RAHUL0408-B/recur-precision">Source and README</a>.</p>
+  <p id="status" role="status">Loading Python (about 10 MB, once)...</p>
+
+  <section class="panel" aria-label="Rule">
+    <div class="grid">
+      <div><label for="rule">Rule</label><input id="rule" value="FREQ=MONTHLY;BYDAY=-1FR" spellcheck="false"></div>
+      <div><label for="start">Start (local time)</label><input id="start" value="2026-01-01T09:00" spellcheck="false"></div>
+      <div><label for="tz">Time zone (IANA)</label><input id="tz" value="America/New_York" spellcheck="false"></div>
+      <div><label for="limit">Count</label><input id="limit" value="8" inputmode="numeric"></div>
+    </div>
+    <div class="row">
+      <button class="primary" id="b-next" disabled>List dates</button>
+      <button id="b-explain" disabled>Explain in English</button>
+      <div style="flex:0 0 150px"><label for="why-date">Date to check</label><input id="why-date" value="2026-02-20" spellcheck="false"></div>
+      <button id="b-why" disabled>Why / why not?</button>
+    </div>
+    <div class="chips" aria-label="Examples">
+      <button class="chip" data-r="FREQ=MONTHLY;BYDAY=-1FR" data-s="2026-01-01T09:00" data-z="Asia/Kolkata">last Friday, India</button>
+      <button class="chip" data-r="FREQ=DAILY;COUNT=5" data-s="2007-03-09T02:30" data-z="America/New_York">daily 02:30 across spring-forward</button>
+      <button class="chip" data-r="FREQ=HOURLY;COUNT=5" data-s="2007-11-04T00:30" data-z="America/New_York">hourly across fall-back</button>
+      <button class="chip" data-r="FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=4" data-s="2024-02-29T12:00" data-z="UTC">Feb 29 every leap year</button>
+      <button class="chip" data-r="FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1" data-s="2026-01-01T17:00" data-z="Europe/London">last workday</button>
+      <button class="chip" data-r="FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30" data-s="2026-01-01T09:00" data-z="UTC">impossible: 30 Feb</button>
+      <button class="chip" data-r="FREQ=DAILY;BYHOUR=25" data-s="2026-01-01T09:00" data-z="UTC">hostile: BYHOUR=25</button>
+      <button class="chip" data-r="FREQ=DAILY;COUNT=2;UNTIL=20270101" data-s="2026-01-01T09:00" data-z="UTC">hostile: COUNT and UNTIL</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Proof">
+    <div class="row" style="margin-top:0">
+      <button id="b-self" disabled>Run selfcheck (proof, ~10 s)</button>
+      <button id="b-gauntlet" disabled>Run hostile-input gauntlet</button>
+    </div>
+    <p class="note">selfcheck replays the RFC's worked examples, races the engine against a separately written
+      brute-force reference on random rules, and runs the hostile gauntlet.</p>
+  </section>
+
+  <section class="panel" aria-label="Output">
+    <pre id="out" aria-live="polite">Waiting for Python...</pre>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.29.3/full/pyodide.js"></script>
+<script>
+const FILES = ["__init__","_dateutil_check","_fuzz","_gauntlet","_reference","_vectors","budget",
+  "calendar_math","cli","engine","errors","explain","model","parser","ruleset","subdaily",
+  "tokenizer","validate","zones"];
+const $ = id => document.getElementById(id);
+let py = null;
+
+function setBusy(on) { document.querySelectorAll("button").forEach(b => b.disabled = on); }
+function show(text) { $("out").textContent = text; }
+
+async function boot() {
+  try {
+    py = await loadPyodide();
+    await py.loadPackage(["micropip", "python-dateutil"]);
+    await py.runPythonAsync("import micropip\nawait micropip.install('tzdata')");
+    py.FS.mkdir("/home/pyodide/recur");
+    for (const name of FILES) {
+      const res = await fetch(`../recur/${name}.py`);
+      if (!res.ok) throw new Error(`cannot load recur/${name}.py (${res.status})`);
+      py.FS.writeFile(`/home/pyodide/recur/${name}.py`, await res.text());
+    }
+    py.runPython(`
+import sys, io, json, contextlib
+sys.path.insert(0, "/home/pyodide")
+from recur import cli
+def run_cli(args_json):
+    args = json.loads(args_json)
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stderr(err):
+        try:
+            code = cli.main(args, out)
+        except SystemExit as e:
+            code = e.code
+    return json.dumps({"out": out.getvalue(), "err": err.getvalue(), "code": code})
+`);
+    $("status").textContent = "Ready. This is the real engine running locally in your browser.";
+    setBusy(false);
+    show("Pick an example or press 'List dates'.");
+    runNext();
+  } catch (e) {
+    $("status").textContent = "Could not start Python: " + e.message;
+    show("Failed to load.\n" + e.stack);
+  }
+}
+
+async function run(args) {
+  setBusy(true);
+  await new Promise(r => setTimeout(r, 20));   // let the UI repaint before a long run
+  try {
+    const res = JSON.parse(py.globals.get("run_cli")(JSON.stringify(args)));
+    const shown = "$ python -m recur " + args.map(a => /[\s;]/.test(a) ? `'${a}'` : a).join(" ");
+    show(shown + "\n\n" + (res.out || "") + (res.err ? res.err : "") + (res.code ? `\n(exit code ${res.code})` : ""));
+  } catch (e) {
+    show("Unexpected error: " + e.message);
+  }
+  setBusy(false);
+}
+
+function common() {
+  const a = ["--start", $("start").value.trim()];
+  if ($("tz").value.trim()) a.push("--tz", $("tz").value.trim());
+  return a;
+}
+const runNext = () => run(["next", $("rule").value.trim(), ...common(), "--limit", $("limit").value.trim() || "8", "--explain"]);
+$("b-next").onclick = runNext;
+$("b-explain").onclick = () => run(["explain", $("rule").value.trim()]);
+$("b-why").onclick = () => run(["why", $("rule").value.trim(), $("why-date").value.trim(), ...common()]);
+$("b-self").onclick = () => run(["selfcheck", "--cases", "60"]);
+$("b-gauntlet").onclick = () => run(["gauntlet"]);
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
+  $("rule").value = c.dataset.r; $("start").value = c.dataset.s; $("tz").value = c.dataset.z;
+  runNext();
+});
+setBusy(true);
+boot();
+</script>
+</body>
+</html>
