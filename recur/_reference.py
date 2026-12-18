@@ -1,4 +1,4 @@
-"""Independent brute-force reference (test-only).
+"""Independent brute-force reference oracle (used by tests and `selfcheck`).
 
 Deliberately shares NO code with recur/: it walks every calendar day from
 the period start and tests each day literally against the RFC 5545 wording,
@@ -161,4 +161,52 @@ def reference_expand(freq, start, interval=1, count=None, until=None,
         except OverflowError:
             break
         steps += 1
+    return out
+
+
+def reference_subdaily(freq, start, interval=1, count=None, until=None,
+                       bymonth=(), byyearday=(), bymonthday=(), byday=(),
+                       byhour=(), byminute=(), bysecond=(), bysetpos=(),
+                       wkst=0, limit_steps=200_000):
+    """Floating HOURLY/MINUTELY/SECONDLY: look at every step, keep those
+    that pass the limits, expand the shorter parts inside each step."""
+    rule = dict(bymonth=list(bymonth), byweekno=[], byyearday=list(byyearday),
+                bymonthday=list(bymonthday), byday=list(byday), wkst=wkst)
+    unit = {"HOURLY": 3600, "MINUTELY": 60, "SECONDLY": 1}[freq]
+    step = dt.timedelta(seconds=unit * interval)
+    out = []
+    secs = sorted({min(x, 59) for x in bysecond})
+    for k in range(limit_steps):
+        base = start + step * k
+        if not _matches_day(rule, base.date(), start, freq):
+            continue
+        if byhour and base.hour not in byhour:
+            continue
+        if freq != "HOURLY" and byminute and base.minute not in byminute:
+            continue
+        if freq == "SECONDLY":
+            if secs and min(base.second, 59) not in secs:
+                continue
+            cands = [base]
+        elif freq == "MINUTELY":
+            cands = [base.replace(second=x) for x in (secs or [base.second])]
+        else:
+            cands = [base.replace(minute=m, second=x)
+                     for m in (sorted(byminute) or [base.minute])
+                     for x in (secs or [base.second])]
+        if bysetpos:
+            chosen = set()
+            for p in bysetpos:
+                i = p - 1 if p > 0 else len(cands) + p
+                if 0 <= i < len(cands):
+                    chosen.add(i)
+            cands = [cands[i] for i in sorted(chosen)]
+        for c in cands:
+            if c < start:
+                continue
+            if until is not None and c > until:
+                return out
+            out.append(c)
+            if count is not None and len(out) >= count:
+                return out
     return out

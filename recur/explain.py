@@ -73,7 +73,7 @@ def explain(rule):
         bits.append("on the " + _join(_ord(d) for d in rule.by_monthday)
                     + " day of the month")
     if rule.by_day:
-        parts = [(_ord(d.ordinal) + " " if d.ordinal else "") + _DAYS[d.weekday]
+        parts = [("the " + _ord(d.ordinal) + " " if d.ordinal else "") + _DAYS[d.weekday]
                  for d in rule.by_day]
         bits.append("on " + _join(parts))
     phrase = _time_phrase(rule)
