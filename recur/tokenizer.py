@@ -19,7 +19,7 @@ def split_parts(text):
             if ch == " " or ch == "\t":
                 raise ParseError("whitespace is not allowed inside a rule", i,
                                  "remove spaces around ';' and '='")
-            raise ParseError(f"illegal character {ch!r}", i,
+            raise ParseError(f"illegal character {ascii(ch)}", i,
                              "only printable ASCII is allowed")
     if text == "":
         raise ParseError("rule is empty", 0, "start with FREQ=DAILY, for example")

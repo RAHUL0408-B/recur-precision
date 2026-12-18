@@ -52,3 +52,31 @@ def test_gauntlet_command():
 def test_selfcheck_command_passes():
     code, text = run("selfcheck", "--cases", "40")
     assert code == 0 and "ALL CHECKS PASSED" in text
+
+
+@pytest.mark.parametrize("limit", ["0", "-1", "100001", "999999999", "abc", "1e3"])
+def test_limit_is_bounded(limit, capsys):
+    with pytest.raises(SystemExit) as e:
+        run("FREQ=DAILY", "--limit", limit)
+    assert e.value.code == 2 and "limit" in capsys.readouterr().err
+
+
+def test_error_text_is_ascii_even_for_unicode_input(capsys):
+    for argv in (["FREQ=DAILY;COUNT=\u0663"], ["FREQ=DAILY", "--tz", "Z\u00fcrich/\u202e",
+                                              "--start", "2026-01-01T09:00"]):
+        assert run(*argv)[0] == 2
+        capsys.readouterr().err.encode("ascii")  # must not raise
+
+
+def test_piping_into_head_does_not_print_a_traceback():
+    """Reader closes the pipe after one line, like `| head -1`."""
+    import subprocess
+    import sys
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "recur", "next", "FREQ=SECONDLY", "--limit", "100000",
+         "--start", "2026-01-01T00:00"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert proc.stdout.readline().startswith(b"Thu 2026-01-01 00:00:00")
+    proc.stdout.close()
+    err = proc.stderr.read()
+    proc.wait(timeout=30)
+    assert b"Traceback" not in err and proc.returncode in (0, 120)

@@ -10,6 +10,17 @@ from . import (Budget, BudgetExceededError, RecurError, explain, expand, parse,
 from .zones import get_zone
 
 COMMANDS = {"next", "explain", "why", "selfcheck", "gauntlet"}
+MAX_LIMIT = 100_000
+
+
+def _limit(text):
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{ascii(text)[:30]} is not a number") from None
+    if not 1 <= value <= MAX_LIMIT:
+        raise argparse.ArgumentTypeError(f"must be between 1 and {MAX_LIMIT}")
+    return value
 
 
 def parse_start(text, tz):
@@ -44,7 +55,8 @@ def build_parser():
     n.add_argument("rule")
     n.add_argument("--start", default=None, help="DTSTART (default: today 00:00)")
     n.add_argument("--tz", default=None, help="IANA zone, e.g. America/New_York")
-    n.add_argument("--limit", type=int, default=10)
+    n.add_argument("--limit", type=_limit, default=10,
+                   help=f"how many to list (1..{MAX_LIMIT}, default 10)")
     n.add_argument("--json", action="store_true")
     n.add_argument("--explain", action="store_true", help="describe the rule first")
     e = sub.add_parser("explain", help="describe a rule in plain English")
@@ -67,7 +79,7 @@ def cmd_next(a, out):
     if a.explain:
         print(explain(a.rule), file=out)
     rule = parse(a.rule)
-    got = list(islice(expand(rule, start, budget=Budget()), max(a.limit, 0)))
+    got = list(islice(expand(rule, start, budget=Budget()), a.limit))
     if a.json:
         json.dump([g.isoformat() for g in got], out, indent=1)
         print(file=out)

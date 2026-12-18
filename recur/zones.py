@@ -23,12 +23,12 @@ def _names():
 
 def get_zone(name):
     if not isinstance(name, str) or not name or len(name) > 64:
-        raise ZoneError(f"invalid time zone name {name!r}")
+        raise ZoneError(f"invalid time zone name {ascii(name)[:40]}")
     if name.upper() == "UTC" or name == "Z":
         return UTC
     if name not in _names():
         raise ZoneError(
-            f"unknown time zone {name!r}. If it is a valid IANA name, "
+            f"unknown time zone {ascii(name)}. If it is a valid IANA name, "
             "install the 'tzdata' package")
     return ZoneInfo(name)
 
