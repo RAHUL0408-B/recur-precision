@@ -1,0 +1,10 @@
+[project]
+name = "recur"
+version = "0.1.0"
+description = "Strict RFC 5545 recurrence-rule engine"
+requires-python = ">=3.9"
+dependencies = ["tzdata"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: long fuzz runs"]
