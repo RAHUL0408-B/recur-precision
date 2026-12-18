@@ -9,7 +9,9 @@ import datetime as dt
 from .budget import Budget
 from .calendar_math import (MAX_YEAR, days_in_month, position_in_month,
                             position_in_year, week_info, year_day_numbers)
-from .model import Freq
+from .model import Freq, Rule
+from .parser import parse
+from .errors import ValidationError
 from .validate import dtstart_kind, validate
 from .zones import UTC, resolve_local
 
@@ -139,6 +141,10 @@ def expand(rule, dtstart, tz=None, budget=None):
     Yields dates for a date dtstart, otherwise datetimes (aware when a zone
     is known). Raises RecurError subclasses only.
     """
+    if isinstance(rule, str):
+        rule = parse(rule)
+    if not isinstance(rule, Rule):
+        raise ValidationError("rule must be rule text or a parsed Rule")
     if tz is not None and isinstance(dtstart, dt.datetime) and dtstart.tzinfo is None:
         dtstart = dtstart.replace(tzinfo=tz)
     kind = dtstart_kind(dtstart)
@@ -159,6 +165,7 @@ def expand(rule, dtstart, tz=None, budget=None):
         if kind == "aware":
             until = until.replace(tzinfo=UTC)
     emitted = 0
+    last = None
     k = 0
     while True:
         days = _period_days(rule, plan, naive_start, k)
@@ -184,10 +191,15 @@ def expand(rule, dtstart, tz=None, budget=None):
                 out = resolve_local(c, zone) if zone is not None else c
             except (OverflowError, ValueError):
                 return
+            # A skipped local day (e.g. Samoa 2011) can make two wall-clock
+            # times resolve to the same instant; instances count once.
+            if last is not None and out <= last:
+                continue
             if until is not None:
                 cmp = out if kind != "date" else out.date()
                 if cmp > until:
                     return
+            last = out
             budget.found()
             yield out.date() if kind == "date" else out
             emitted += 1

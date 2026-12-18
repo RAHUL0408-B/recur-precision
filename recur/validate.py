@@ -14,8 +14,22 @@ def dtstart_kind(dtstart):
     raise ValidationError("dtstart must be a date or datetime")
 
 
+_MAX_DIM = {1: 31, 2: 29, 3: 31, 4: 30, 5: 31, 6: 30, 7: 31, 8: 31,
+            9: 30, 10: 31, 11: 30, 12: 31}
+
+
+def _monthday_can_match(rule):
+    months = rule.by_month or tuple(_MAX_DIM)
+    return any(abs(d) <= _MAX_DIM[m] for d in rule.by_monthday for m in months)
+
+
 def validate(rule, kind):
     f = rule.freq
+    if rule.by_monthday and not _monthday_can_match(rule):
+        raise ValidationError(
+            "this rule can never match: no month in BYMONTH has a day "
+            f"{', '.join(str(d) for d in rule.by_monthday)} "
+            "(for example 30 February)")
     if rule.count is not None and rule.until is not None:
         raise ValidationError("COUNT and UNTIL may not both appear (RFC 5545)")
     if any(d.ordinal is not None for d in rule.by_day):
