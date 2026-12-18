@@ -1,9 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "recur"
 version = "0.1.0"
 description = "Strict RFC 5545 recurrence-rule engine"
 requires-python = ">=3.9"
 dependencies = ["tzdata"]
+
+[project.scripts]
+recur = "recur.cli:main"
+
+[tool.setuptools]
+packages = ["recur"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,7 +1,179 @@
-# recur (work in progress)
+# recur: a strict RFC 5545 recurrence-rule engine
 
-Code Olympics Winter 2026, **Precision** lane. A strict RFC 5545 recurrence-rule engine.
+**Discipline: Precision.** Code Olympics Winter 2026. Solo entry.
 
-Run the tests: `pip install -r requirements.txt && pytest -q`
+recur turns a recurrence rule such as `FREQ=MONTHLY;BYDAY=-1FR` ("the last
+Friday of every month") plus a start time and a time zone into exact dates. It
+implements the complete RRULE of RFC 5545 (all seven frequencies and every BY
+part) with exact daylight-saving behaviour, uses **no runtime dependencies**,
+and proves itself: `python -m recur selfcheck` re-verifies the engine live.
 
-Full README is written near the end of the build.
+## Run it
+
+```
+pip install -r requirements.txt     # tzdata (zone database on Windows), pytest, python-dateutil (tests only)
+pytest -q                           # the ONE command that runs the whole test suite
+python -m recur selfcheck           # live proof: RFC examples, independent reference, hostile input
+```
+
+Python 3.9 or newer. The engine itself imports only the standard library
+(`zoneinfo` needs the `tzdata` package on Windows).
+
+Last full local run: `253 passed, 12 deselected, 1 warning in 7.56s`
+
+### Use it
+
+```
+$ python -m recur next "FREQ=MONTHLY;BYDAY=-1FR" --start 2026-01-01T09:00 --tz Asia/Kolkata --limit 4 --explain
+Every month on the last Friday.
+Fri 2026-01-30 09:00:00 +05:30
+Fri 2026-02-27 09:00:00 +05:30
+Fri 2026-03-27 09:00:00 +05:30
+Fri 2026-04-24 09:00:00 +05:30
+
+$ python -m recur why "FREQ=MONTHLY;BYDAY=-1FR" 2026-02-20 --start 2026-01-01T09:00
+NO
+  Friday is the 3rd / 2nd to last Friday of the month, which BYDAY does not allow
+
+$ python -m recur why "FREQ=MONTHLY;BYDAY=-1FR" 2026-02-27 --start 2026-01-01T09:00
+YES
+  INTERVAL=1: this month is selected
+  Friday 2026-02-27 passes every date filter of the rule
+  it is produced by the rule
+
+$ python -m recur next "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30"
+error: this rule can never match: no month in BYMONTH has a day 30 (for example 30 February)
+(exit code 2)
+
+$ python -m recur next "FREQ=DAILY;BYHOUR=25"
+error: BYHOUR=25 is out of range (at position 11). Hint: allowed values: 0..23
+(exit code 2)
+```
+
+Library:
+
+```python
+import datetime as dt, recur
+from zoneinfo import ZoneInfo
+start = dt.datetime(2026, 1, 1, 9, 0, tzinfo=ZoneInfo("America/New_York"))
+for when in recur.expand("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=3", start):
+    print(when)
+print(recur.explain("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"))      # plain English
+print(recur.why("FREQ=MONTHLY;BYDAY=-1FR", start, dt.date(2026, 2, 20)))
+rs = recur.RuleSet(start, "FREQ=DAILY;COUNT=5", exdates=[start])  # RDATE / EXDATE
+```
+
+## What makes it different
+
+1. **It proves itself on demand.** `python -m recur selfcheck` replays the RFC's
+   worked examples, races the engine against a brute-force reference written
+   separately (`recur/_reference.py`, no shared code) on random rules, runs a
+   hostile-input gauntlet, and cross-checks python-dateutil:
+
+```
+recur selfcheck (seed 2026): proving the engine live
+ PASS  RFC 5545 worked examples                       31/31
+ PASS  engine vs independent reference, DAILY..YEARLY 132 random rules, 0 differences (18 skipped)
+ PASS  engine vs independent reference, HOURLY..SECONDLY 117 random rules, 0 differences (33 skipped)
+ PASS  hostile-input gauntlet                         27/27 ended cleanly, slowest 0.21s
+ PASS  third opinion: python-dateutil                 115 agree, 0 unexplained, 21 in known divergences
+ALL CHECKS PASSED
+```
+
+2. **It explains.** `explain` says what a rule means; `why` names the exact rule
+   part that accepts or rejects a given date. We did not find another recurrence engine that does this.
+3. **Every date is computed from the start time's wall clock, never from the
+   previous date**, so a daylight-saving change cannot make times drift. A
+   daily 02:30 series across the New York spring-forward night:
+
+```
+Fri 2007-03-09 02:30 -0500
+Sat 2007-03-10 02:30 -0500
+Sun 2007-03-11 03:30 -0400
+Mon 2007-03-12 02:30 -0400
+```
+
+   (the 11th does not have a 02:30, so it becomes 03:30 as RFC 5545 section
+   3.3.5 requires; the 12th is 02:30 again.)
+4. **The work is bounded, not just the output.** A rule that can never match
+   fails fast with a clear message or stops at a work budget; it never freezes.
+5. **Nothing is silently ignored.** Unknown, duplicate, out-of-range or
+   conflicting parts are errors that name the token and position.
+6. **dateutil is a third opinion, not the oracle.** We found where it departs
+   from the RFC wording and documented each case: [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
+
+## Edge cases covered (each claim points at its test)
+
+| Claim | Test |
+|---|---|
+| All RFC 5545 section 3.8.5.3 examples with a printed date list (31 vectors incl. WKST=MO vs SU, BYSETPOS, EXDATE example 28) | `tests/test_rfc_examples.py`, `tests/test_ruleset.py` |
+| RFC erratum 3883 (example 33 has a wrong UNTIL) shown both ways | `tests/test_subdaily.py::test_rfc_ex33_*` |
+| Parser rejects empty, duplicate, unknown, out-of-range, signed/zero, malformed, non-ASCII digit, NUL, spaces, 5 KB input | `tests/test_parser.py` |
+| Every RFC-forbidden combination of parts is rejected | `tests/test_hostile.py::test_forbidden_combinations_each_rejected` |
+| Random garbage and mutated rules (7,000 inputs) never raise anything but `RecurError` | `tests/test_hostile.py::test_random_garbage_*`, `test_mutated_*` |
+| 30 February and other never-matching rules fail instantly | `tests/test_hostile.py::test_impossible_rules_*` |
+| Subtle never-matching rules stop at the work budget | `tests/test_hostile.py::test_subtly_unsatisfiable_*` |
+| Huge COUNT / INTERVAL, 1 MB rule, 700 repeated BYHOUR values | `tests/test_hostile.py` |
+| Leap years 1900/2000/2100, Feb 29 yearly, 53-week years | `tests/test_calendar_math.py`, `tests/test_hostile.py` |
+| Week numbers equal Python's `isocalendar()` on every day 1900-2100 | `tests/test_calendar_math.py` |
+| DST gap, DST overlap, 30-minute DST (Lord Howe), no-DST zone, Samoa skipping a whole day | `tests/test_zones_dst.py` |
+| Hourly/minutely series across both DST changes step in real time | `tests/test_subdaily.py` |
+| UNTIL must match DTSTART's kind; inclusive; UTC instants compared across zones | `tests/test_zones_dst.py`, `tests/test_ruleset.py` |
+| Years 1 and 9999 | `tests/test_hostile.py`, `tests/test_zones_dst.py` |
+| Zone names: unknown, path traversal, NUL, empty, 200 characters | `tests/test_zones_dst.py::test_bad_zone_names` |
+| Engine = independent reference on random rules (DAILY..YEARLY and HOURLY..SECONDLY) | `tests/test_differential.py` (long runs: `pytest -m slow`) |
+| RDATE, EXDATE, duplicates count once, EXDATE beats RDATE | `tests/test_ruleset.py` |
+| `explain` and `why` | `tests/test_explain.py` |
+| CLI output and exit codes (0 ok, 2 bad rule, 3 work budget) | `tests/test_cli.py` |
+| 27-case hostile gauntlet ends cleanly in under 2 s each | `tests/test_gauntlet.py`, `python -m recur gauntlet` |
+
+## What it does NOT handle (on purpose, stated so nothing is claimed without proof)
+
+* Gregorian calendar only: no RSCALE / SKIP (RFC 7529), no non-Gregorian or leap months.
+* It reads one RRULE string. It does not parse whole `.ics` files, VTIMEZONE
+  components, RECURRENCE-ID overrides or multiple RRULEs. DTSTART, RDATE and
+  EXDATE are given through the API.
+* Strict where the RFC says "ignore": BYHOUR/BYMINUTE/BYSECOND with a DATE start
+  and COUNT together with UNTIL are errors, not silently dropped.
+* Choices the RFC leaves open are listed in [docs/DECISIONS.md](docs/DECISIONS.md);
+  where dateutil disagrees see [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
+* The independent reference oracle covers floating (no time zone) series. DST behaviour
+  is pinned by explicit tests with RFC examples, not by the oracle.
+* Zone data comes from the installed tz database (`tzdata`); results for far-future
+  dates follow its current rules.
+* Search work is bounded (400,000 candidate days without a result by default); a rule that
+  needs more raises `BudgetExceededError`, which can be raised through `Budget`.
+* Leap second `BYSECOND=60` is treated as 59.
+
+## Main decisions
+
+See [docs/DECISIONS.md](docs/DECISIONS.md): 20 numbered decisions, each with the RFC
+section or erratum behind it and the test that pins it. Design in one paragraph:
+a hand-written tokenizer (no regular expressions, so no backtracking attacks) feeds a
+validator that applies the RFC's rules table; the engine builds each period's candidate
+days with the RFC's expand/limit table, applies BYSETPOS, resolves wall-clock times in the
+zone last, and reports everything through one exception family (`RecurError`).
+
+## Layout
+
+```
+recur/            parser, validator, engine, subdaily engine, zones, ruleset, explain, cli
+recur/_reference.py   independent brute-force oracle (also run by selfcheck)
+recur/_vectors.py     the RFC examples as data
+recur/_gauntlet.py    the hostile inputs
+tests/            pytest suite
+docs/             DECISIONS.md, DIVERGENCES.md
+planning/         pre-kickoff research and plan (contains no project code)
+```
+
+## How AI tools were used
+
+This project was built with **Claude Code (Claude Sonnet 5.5)** working in the
+repository at the participant's direction. The participant chose the lane and the
+project, approved the plan, and is the entrant; Claude researched prior art and
+the RFC before kickoff (the notes in `planning/`, no project code), then wrote the
+code, the tests and this README during the 72-hour window, running the tests and the
+differential checks as it went. Bugs the tests found along the way (a year-9999
+OverflowError in the week maths, a wrong-type leak from `expand`, a fold comparison
+bug in DST overlaps) were fixed and kept as regression tests. The commit history shows
+the build.
