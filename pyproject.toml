@@ -7,4 +7,6 @@ dependencies = ["tzdata"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m \"not slow\""
+pythonpath = ["tests", "."]
 markers = ["slow: long fuzz runs"]

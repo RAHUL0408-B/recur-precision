@@ -6,3 +6,7 @@ from .parser import parse
 
 __all__ = ["parse", "Rule", "Freq", "WeekdayNum", "RecurError", "ParseError",
            "ValidationError", "ZoneError", "BudgetExceededError"]
+from .engine import expand  # noqa: E402
+from .budget import Budget  # noqa: E402
+
+__all__ += ["expand", "Budget"]
