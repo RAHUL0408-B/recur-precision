@@ -10,3 +10,9 @@ from .engine import expand  # noqa: E402
 from .budget import Budget  # noqa: E402
 
 __all__ += ["expand", "Budget"]
+from .ruleset import RuleSet  # noqa: E402
+
+__all__ += ["RuleSet"]
+from .explain import explain, why  # noqa: E402
+
+__all__ += ["explain", "why"]

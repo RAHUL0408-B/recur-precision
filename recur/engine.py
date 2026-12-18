@@ -48,37 +48,43 @@ class _Plan:
         self.ordinal_in_month = f is Freq.MONTHLY or (
             f is Freq.YEARLY and bool(rule.by_month))
 
-    def day_ok(self, d):
+    def failing_part(self, d):
+        """Name of the first BYxxx part that rejects day `d`, else None."""
         if self.months and d.month not in self.months:
-            return False
+            return "BYMONTH"
         if self.weeknos:
             _, n, total = week_info(d, self.rule.wkst)
             if n not in self.weeknos and (n - total - 1) not in self.weeknos:
-                return False
+                return "BYWEEKNO"
         if self.yeardays:
             p, n = year_day_numbers(d)
             if p not in self.yeardays and n not in self.yeardays:
-                return False
+                return "BYYEARDAY"
         if self.monthdays:
             dim = days_in_month(d.year, d.month)
             if d.day not in self.monthdays and (d.day - dim - 1) not in self.monthdays:
-                return False
-        if self.days:
-            wd = d.weekday()
-            for item in self.days:
-                if item.weekday != wd:
-                    continue
-                if item.ordinal is None:
-                    break
-                pos, neg = (position_in_month(d) if self.ordinal_in_month
-                            else position_in_year(d))
-                if item.ordinal in (pos, neg):
-                    break
-            else:
-                return False
+                return "BYMONTHDAY"
+        if self.days and not self._weekday_ok(d):
+            return "BYDAY"
         if self.default_weekday is not None and d.weekday() != self.default_weekday:
-            return False
-        return True
+            return "DTSTART-WEEKDAY"
+        return None
+
+    def day_ok(self, d):
+        return self.failing_part(d) is None
+
+    def _weekday_ok(self, d):
+        wd = d.weekday()
+        for item in self.days:
+            if item.weekday != wd:
+                continue
+            if item.ordinal is None:
+                return True
+            pos, neg = (position_in_month(d) if self.ordinal_in_month
+                        else position_in_year(d))
+            if item.ordinal in (pos, neg):
+                return True
+        return False
 
 
 def _period_days(rule, plan, start, k):
