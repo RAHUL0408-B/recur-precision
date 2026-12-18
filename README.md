@@ -2,6 +2,8 @@
 
 **Discipline: Precision.** Code Olympics Winter 2026. Solo entry.
 
+**Live demo (runs the real engine in your browser, nothing to install): https://rahul0408-b.github.io/recur-precision/docs/demo.html**
+
 recur turns a recurrence rule such as `FREQ=MONTHLY;BYDAY=-1FR` ("the last
 Friday of every month") plus a start time and a time zone into exact dates. It
 implements the complete RRULE of RFC 5545 (all seven frequencies and every BY
