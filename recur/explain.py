@@ -5,7 +5,6 @@ given day is, or is not, in the series, naming the exact rule part that
 decided it."""
 import datetime as dt
 from dataclasses import dataclass
-from itertools import islice
 from typing import List
 
 from .budget import Budget

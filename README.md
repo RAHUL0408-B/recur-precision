@@ -126,6 +126,8 @@ Mon 2007-03-12 02:30 -0400
 | `explain` and `why` | `tests/test_explain.py` |
 | CLI output and exit codes (0 ok, 2 bad rule, 3 work budget) | `tests/test_cli.py` |
 | 27-case hostile gauntlet ends cleanly in under 2 s each | `tests/test_gauntlet.py`, `python -m recur gauntlet` |
+| Invariants in 12 awkward zones (Dublin's negative DST, Casablanca, Chatham +12:45, Samoa, Lord Howe...): strictly increasing instants, COUNT and UNTIL respected, no wall-clock drift, text round-trips | `tests/test_properties.py` |
+| CLI: `--limit` capped, error text always ASCII, closed pipe (`| head`) is quiet on Linux and Windows, exit codes | `tests/test_cli.py` |
 
 ## What it does NOT handle (on purpose, stated so nothing is claimed without proof)
 

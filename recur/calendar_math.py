@@ -1,6 +1,5 @@
 """Pure calendar helpers (proleptic Gregorian, years 1..9999)."""
 import calendar
-import datetime as dt
 
 MIN_YEAR = 1
 MAX_YEAR = 9999
