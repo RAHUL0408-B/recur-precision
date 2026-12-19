@@ -189,3 +189,7 @@ differential checks as it went. Bugs the tests found along the way (a year-9999
 OverflowError in the week maths, a wrong-type leak from `expand`, a fold comparison
 bug in DST overlaps) were fixed and kept as regression tests. The commit history shows
 the build.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
