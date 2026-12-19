@@ -131,6 +131,12 @@ def cmd_selfcheck(a, out):
                   f"          dateutil {theirs}", file=out)
     except ImportError:
         print(" SKIP  third opinion: python-dateutil (not installed)", file=out)
+    from . import _metamorphic
+    n, skipped, bad = _metamorphic.run(a.seed, max(a.cases // 2, 20))
+    line("metamorphic laws (400-year shift, UNTIL...)", not bad,
+         f"{n} random rules x 6 laws, {len(bad)} violations ({skipped} skipped)")
+    for law, text, start, detail in bad[:3]:
+        print(f"        [{law}] {text} @ {start}\n          {detail}", file=out)
     print("ALL CHECKS PASSED" if ok else "SOME CHECKS FAILED", file=out)
     return 0 if ok else 1
 
