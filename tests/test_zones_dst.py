@@ -119,3 +119,35 @@ def test_year_9999_ends_cleanly():
 def test_year_1_start_works():
     got = gen("FREQ=YEARLY;COUNT=2", dt.datetime(1, 1, 1, 0, 0))
     assert [g.year for g in got] == [1, 2]
+
+
+def _check_every_zone(days, times):
+    import itertools
+    import zoneinfo
+    from recur.zones import instant
+    for name in sorted(zoneinfo.available_timezones()):
+        z = zoneinfo.ZoneInfo(name)
+        for hh, mm in times:
+            start = dt.datetime(2023, 1, 1, hh, mm, tzinfo=z)
+            out = list(itertools.islice(recur.expand("FREQ=DAILY", start), days))
+            assert len(out) == days, name
+            prev = None
+            for o in out:
+                i = instant(o)
+                assert prev is None or i > prev, (name, o)
+                prev = i
+                if (o.hour, o.minute) != (hh, mm):
+                    # only allowed when that wall time does not exist (a gap)
+                    want = dt.datetime(o.year, o.month, o.day, hh, mm)
+                    back = want.replace(tzinfo=z).astimezone(
+                        dt.timezone.utc).astimezone(z).replace(tzinfo=None)
+                    assert back != want, ("drift", name, o)
+
+
+def test_every_iana_zone_daily_never_drifts_or_repeats():
+    _check_every_zone(400, [(2, 30)])
+
+
+@pytest.mark.slow
+def test_every_iana_zone_daily_two_years_two_times():
+    _check_every_zone(800, [(2, 30), (0, 0)])
