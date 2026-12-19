@@ -21,7 +21,7 @@ python -m recur selfcheck           # live proof: RFC examples, independent refe
 Python 3.9 or newer. The engine itself imports only the standard library
 (`zoneinfo` needs the `tzdata` package on Windows).
 
-Last full local run: `313 passed, 19 deselected, 1 warning in 29.2s` (the 19 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
+Last full local run: `314 passed, 19 deselected, 1 warning in 27.9s` (the 19 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
 
 ### Use it
 

@@ -15,9 +15,14 @@ SECRET_PATTERNS = {
 }
 
 
-def _files():
-    for path in ROOT.rglob("*"):
-        if path.is_file() and not (set(path.relative_to(ROOT).parts) & SKIP_DIRS):
+def _files(folder=None):
+    """The project's own files. Virtual environments (any name) are skipped:
+    pip ships certificate files that are not ours."""
+    for path in (folder or ROOT).iterdir():
+        if path.is_dir():
+            if path.name not in SKIP_DIRS and not (path / "pyvenv.cfg").is_file():
+                yield from _files(path)
+        elif path.is_file():
             yield path
 
 
@@ -48,3 +53,11 @@ def test_no_large_files():
 def test_scanner_would_catch_a_token():
     fake = "gh" + "p_" + "A" * 36
     assert re.search(SECRET_PATTERNS["GitHub token"], fake)
+
+
+def test_virtual_environment_inside_the_project_is_ignored(tmp_path):
+    (tmp_path / "any-name").mkdir()
+    (tmp_path / "any-name" / "pyvenv.cfg").write_text("home = x")
+    (tmp_path / "any-name" / "cacert.pem").write_text("x")
+    (tmp_path / "mine.py").write_text("x")
+    assert [p.name for p in _files(tmp_path)] == ["mine.py"]
