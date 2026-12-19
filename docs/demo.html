@@ -5,94 +5,325 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>recur: live demo (RFC 5545 recurrence rules)</title>
 <style>
-  :root { --bg:#0e1116; --panel:#161b22; --line:#2d333b; --text:#e6edf3; --dim:#8b949e;
-          --accent:#58a6ff; --ok:#3fb950; --bad:#f85149; }
+  :root { --bg:#0b0d17; --panel:#141828cc; --line:#2a3050; --text:#eef0fb; --dim:#9aa3c7;
+          --g1:#6366f1; --g2:#ec4899; --g3:#f59e0b; --ok:#34d399; --bad:#fb7185;
+          --grad:linear-gradient(100deg,var(--g1),var(--g2),var(--g3)); }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text);
-         font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
-  main { max-width:920px; margin:0 auto; padding:24px 16px 64px; }
-  h1 { font-size:1.5rem; margin:0 0 4px; }
-  p.lead { color:var(--dim); margin:0 0 16px; }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
-  label { display:block; font-size:.85rem; color:var(--dim); margin:0 0 4px; }
-  input { width:100%; padding:8px 10px; background:var(--bg); color:var(--text);
-          border:1px solid var(--line); border-radius:6px; font:14px ui-monospace,Consolas,monospace; }
-  input:focus-visible, button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  html { scroll-behavior:smooth; scroll-padding-top:70px; }
+  body { margin:0; background:var(--bg); color:var(--text); overflow-x:hidden;
+         font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .blob { position:fixed; width:46vw; height:46vw; border-radius:50%; filter:blur(110px); opacity:.20; z-index:-1;
+          animation:drift 18s ease-in-out infinite alternate; }
+  .b1 { background:var(--g1); top:-15vw; left:-10vw; }
+  .b2 { background:var(--g2); top:25vh; right:-18vw; animation-delay:-6s; }
+  .b3 { background:var(--g3); bottom:-20vw; left:20vw; animation-delay:-12s; }
+  @keyframes drift { to { transform:translate(8vw,6vh) scale(1.15); } }
+
+  nav { position:sticky; top:0; z-index:10; backdrop-filter:blur(14px); background:#0b0d17cc; border-bottom:1px solid var(--line); }
+  .navin { max-width:1040px; margin:0 auto; padding:10px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 18px; }
+  .brand { font-weight:800; font-size:1.25rem; margin-right:auto; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  nav a { color:var(--dim); text-decoration:none; font-size:.92rem; padding:4px 0; border-bottom:2px solid transparent; }
+  nav a:hover, nav a.on { color:var(--text); border-bottom-color:var(--g2); }
+
+  main { max-width:1040px; margin:0 auto; padding:0 16px 40px; }
+  section { padding-top:36px; }
+  h1 { font-size:clamp(2rem,5.5vw,3.5rem); line-height:1.08; margin:0 0 14px; letter-spacing:-.02em; }
+  h1 span, h2 span { background:var(--grad); background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
+                     animation:shine 6s linear infinite alternate; }
+  @keyframes shine { to { background-position:100% 0; } }
+  h2 { font-size:1.6rem; margin:0 0 6px; } h3 { margin:0 0 6px; font-size:1.05rem; }
+  .lead { color:var(--dim); margin:0 0 16px; }
+  .hero { display:grid; grid-template-columns:1.3fr 1fr; gap:28px; align-items:center; }
+  .hero svg { width:100%; height:auto; }
+  .cell { fill:#1b2036; stroke:var(--line); }
+  .hit { fill:url(#gr); animation:pop 3.6s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+  @keyframes pop { 0%,100% { transform:scale(1); opacity:.85; } 15% { transform:scale(1.14); opacity:1; } 30% { transform:scale(1); } }
+
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:26px; }
+  .stat, .panel, .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; }
+  .stat { padding:14px; text-align:center; }
+  .stat b { display:block; font-size:2rem; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .stat small { color:var(--dim); }
+  .panel { padding:18px; margin-bottom:14px; }
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .card { padding:16px; transition:transform .25s, border-color .25s; }
+  .card:hover { transform:translateY(-5px); border-color:var(--g2); }
+  .card p { margin:0; color:var(--dim); font-size:.92rem; }
+  .card svg { width:44px; height:44px; margin-bottom:8px; fill:none; stroke:var(--g2); stroke-width:2.2; stroke-linecap:round; }
+  .card:nth-child(3n+1) svg { stroke:var(--g1); } .card:nth-child(3n) svg { stroke:var(--g3); }
+
+  label { display:block; font-size:.83rem; color:var(--dim); margin:0 0 4px; }
+  input { width:100%; padding:9px 10px; background:#090b14; color:var(--text); border:1px solid var(--line); border-radius:8px;
+          font:14px ui-monospace,Consolas,monospace; }
+  input:focus-visible, button:focus-visible, a:focus-visible { outline:2px solid var(--g3); outline-offset:2px; }
   .grid { display:grid; gap:12px; grid-template-columns:2fr 1.2fr 1.2fr 80px; }
-  @media (max-width:700px) { .grid { grid-template-columns:1fr 1fr; } .grid > :first-child { grid-column:1 / -1; } }
   .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:end; }
-  button { padding:8px 14px; background:var(--bg); color:var(--text); border:1px solid var(--line);
-           border-radius:6px; cursor:pointer; font:inherit; }
-  button.primary { background:var(--accent); color:#0b1320; border-color:var(--accent); font-weight:600; }
-  button:disabled { opacity:.5; cursor:wait; }
-  button:hover:not(:disabled) { border-color:var(--accent); }
-  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
-  .chip { font-size:.85rem; padding:4px 10px; border-radius:999px; }
-  pre { margin:0; padding:12px; background:#010409; border:1px solid var(--line); border-radius:6px;
-        overflow:auto; max-height:420px; font:13px/1.45 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
-  #status { font-size:.9rem; color:var(--dim); margin:0 0 12px; }
-  .pass { color:var(--ok); } .fail { color:var(--bad); }
-  .note { color:var(--dim); font-size:.85rem; margin-top:8px; }
-  a { color:var(--accent); }
+  button, a.btn { display:inline-block; padding:9px 15px; background:#1b2036; color:var(--text); border:1px solid var(--line);
+                  border-radius:8px; cursor:pointer; font:inherit; text-decoration:none; transition:transform .15s; }
+  button:hover:not(:disabled), a.btn:hover { border-color:var(--g2); transform:translateY(-1px); }
+  button.primary, button.sel, a.primary { background:var(--grad); border-color:transparent; color:#10081a; font-weight:700; }
+  button:disabled { opacity:.45; cursor:wait; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip { font-size:.84rem; padding:4px 11px; border-radius:999px; }
+  pre { margin:0; padding:12px; background:#06070e; border:1px solid var(--line); border-radius:8px; overflow:auto; max-height:380px;
+        font:13px/1.45 ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  #status { font-size:.9rem; color:var(--dim); margin:0 0 10px; }
+  #status.ready { color:var(--ok); }
+
+  .months { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; margin-bottom:12px; }
+  .month { background:#090b14; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .month h3 { font-size:.9rem; text-align:center; }
+  .days { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center; font-size:.74rem; color:var(--dim); }
+  .days i { font-style:normal; padding:3px 0; border-radius:6px; }
+  .days i.on { background:var(--grad); color:#10081a; font-weight:800; animation:appear .45s both; }
+  @keyframes appear { from { transform:scale(.2); opacity:0; } }
+
+  .engines { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px; }
+  .engine { background:#090b14; border:1px solid var(--line); border-radius:10px; padding:10px; min-width:0; }
+  .engine.off { opacity:.3; }
+  .engine ol { margin:6px 0 0; padding-left:22px; font:12.5px/1.7 ui-monospace,Consolas,monospace; }
+  .engine li.diff { color:var(--bad); }
+  #verdict { margin:12px 0 0; font-weight:600; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+
+  .bar { display:grid; grid-template-columns:240px 1fr 54px; gap:10px; align-items:center; font-size:.9rem; margin:7px 0; }
+  .bar em { font-style:normal; color:var(--dim); text-align:right; }
+  .track { background:#090b14; border-radius:99px; height:12px; overflow:hidden; }
+  .fill { height:100%; width:0; background:var(--grad); border-radius:99px; transition:width 1.2s ease-out; }
+  .seen .fill { width:var(--w); }
+
+  .stages { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  #stage { min-height:130px; }
+  #stage ul { margin:8px 0 0; padding-left:20px; color:var(--dim); }
+  .reveal { opacity:0; transform:translateY(22px); transition:opacity .6s, transform .6s; }
+  .reveal.seen { opacity:1; transform:none; }
+  footer { text-align:center; color:var(--dim); font-size:.88rem; padding:30px 16px; border-top:1px solid var(--line); }
+  a { color:#f9a8d4; }
+  @media (max-width:760px) {
+    .hero, .cards, .engines { grid-template-columns:1fr; }
+    .stats, .grid { grid-template-columns:1fr 1fr; } .grid > :first-child { grid-column:1 / -1; }
+    .bar { grid-template-columns:1fr 54px; } .bar .track { grid-column:1 / -1; grid-row:2; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+    .reveal { opacity:1; transform:none; }
+  }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#6366f1"/><stop offset=".5" stop-color="#ec4899"/><stop offset="1" stop-color="#f59e0b"/>
+  </linearGradient></defs>
+</svg>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+
+<nav aria-label="Sections"><div class="navin">
+  <span class="brand">recur</span>
+  <a href="#demo">Live demo</a><a href="#engines">Compare engines</a><a href="#why">Why</a>
+  <a href="#proof">Proof</a><a href="#story">Build story</a>
+  <a href="https://github.com/RAHUL0408-B/recur-precision">GitHub</a>
+</div></nav>
+
 <main>
-  <h1>recur: live demo</h1>
-  <p class="lead">A strict RFC 5545 recurrence-rule engine. This page runs the <b>real</b> Python
-    package from this repository in your browser (Pyodide). Nothing is sent to a server.
-    <a href="https://github.com/RAHUL0408-B/recur-precision">Source and README</a>.</p>
-  <p id="status" role="status">Loading Python (about 10 MB, once)...</p>
-
-  <section class="panel" aria-label="Rule">
-    <div class="grid">
-      <div><label for="rule">Rule</label><input id="rule" value="FREQ=MONTHLY;BYDAY=-1FR" spellcheck="false"></div>
-      <div><label for="start">Start (local time)</label><input id="start" value="2026-01-01T09:00" spellcheck="false"></div>
-      <div><label for="tz">Time zone (IANA)</label><input id="tz" value="America/New_York" spellcheck="false"></div>
-      <div><label for="limit">Count</label><input id="limit" value="8" inputmode="numeric"></div>
+  <section class="hero">
+    <div>
+      <h1>Repeating dates,<br><span>exactly right.</span></h1>
+      <p class="lead">A strict RFC 5545 recurrence-rule engine. This page runs the <b>real</b> Python package
+        from the repository inside your browser. Nothing you type is sent to a server.</p>
+      <a class="btn primary" href="#demo">Try it live</a>
     </div>
-    <div class="row">
-      <button class="primary" id="b-next" disabled>List dates</button>
-      <button id="b-explain" disabled>Explain in English</button>
-      <div style="flex:0 0 150px"><label for="why-date">Date to check</label><input id="why-date" value="2026-02-20" spellcheck="false"></div>
-      <button id="b-why" disabled>Why / why not?</button>
-    </div>
-    <div class="chips" aria-label="Examples">
-      <button class="chip" data-r="FREQ=MONTHLY;BYDAY=-1FR" data-s="2026-01-01T09:00" data-z="Asia/Kolkata">last Friday, India</button>
-      <button class="chip" data-r="FREQ=DAILY;COUNT=5" data-s="2007-03-09T02:30" data-z="America/New_York">daily 02:30 across spring-forward</button>
-      <button class="chip" data-r="FREQ=HOURLY;COUNT=5" data-s="2007-11-04T00:30" data-z="America/New_York">hourly across fall-back</button>
-      <button class="chip" data-r="FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=4" data-s="2024-02-29T12:00" data-z="UTC">Feb 29 every leap year</button>
-      <button class="chip" data-r="FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1" data-s="2026-01-01T17:00" data-z="Europe/London">last workday</button>
-      <button class="chip" data-r="FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30" data-s="2026-01-01T09:00" data-z="UTC">impossible: 30 Feb</button>
-      <button class="chip" data-r="FREQ=DAILY;BYHOUR=25" data-s="2026-01-01T09:00" data-z="UTC">hostile: BYHOUR=25</button>
-      <button class="chip" data-r="FREQ=DAILY;COUNT=2;UNTIL=20270101" data-s="2026-01-01T09:00" data-z="UTC">hostile: COUNT and UNTIL</button>
-    </div>
+    <svg id="art" viewBox="0 0 280 230" role="img" aria-label="A month calendar with the Fridays lighting up"></svg>
   </section>
 
-  <section class="panel" aria-label="Proof">
-    <div class="row" style="margin-top:0">
-      <button id="b-self" disabled>Run selfcheck (proof, ~10 s)</button>
-      <button id="b-gauntlet" disabled>Run hostile-input gauntlet</button>
-    </div>
-    <p class="note">selfcheck replays the RFC's worked examples, races the engine against a separately written
-      brute-force reference on random rules, and runs the hostile gauntlet.</p>
-  </section>
+  <div class="stats reveal">
+    <div class="stat"><b data-n="31">31</b><small>of 31 RFC examples correct</small></div>
+    <div class="stat"><b data-n="598">598</b><small>time zones checked for drift</small></div>
+    <div class="stat"><b data-n="1430">1430</b><small>rules compared with rrule.js</small></div>
+    <div class="stat"><b data-n="0">0</b><small>unexplained differences</small></div>
+  </div>
 
-  <section class="panel" aria-label="Output">
+  <section id="demo">
+    <h2>Live <span>demo</span></h2>
+    <p id="status" role="status">Loading Python (about 10 MB, once)...</p>
+    <div class="panel">
+      <div class="grid">
+        <div><label for="rule">Rule</label><input id="rule" value="FREQ=MONTHLY;BYDAY=-1FR" spellcheck="false"></div>
+        <div><label for="start">Start (local time)</label><input id="start" value="2026-01-01T09:00" spellcheck="false"></div>
+        <div><label for="tz">Time zone (IANA)</label><input id="tz" value="America/New_York" spellcheck="false"></div>
+        <div><label for="limit">Count</label><input id="limit" value="8" inputmode="numeric"></div>
+      </div>
+      <div class="row">
+        <button class="primary" id="b-next" disabled>List dates</button>
+        <button id="b-explain" disabled>Explain in English</button>
+        <div style="flex:0 0 150px"><label for="why-date">Date to check</label><input id="why-date" value="2026-02-20" spellcheck="false"></div>
+        <button id="b-why" disabled>Why / why not?</button>
+      </div>
+      <div class="chips" aria-label="Examples">
+        <button class="chip" data-r="FREQ=MONTHLY;BYDAY=-1FR" data-s="2026-01-01T09:00" data-z="Asia/Kolkata">last Friday, India</button>
+        <button class="chip" data-r="FREQ=DAILY;COUNT=5" data-s="2007-03-09T02:30" data-z="America/New_York">daily 02:30 across spring-forward</button>
+        <button class="chip" data-r="FREQ=HOURLY;COUNT=5" data-s="2007-11-04T00:30" data-z="America/New_York">hourly across fall-back</button>
+        <button class="chip" data-r="FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=4" data-s="2024-02-29T12:00" data-z="UTC">Feb 29 every leap year</button>
+        <button class="chip" data-r="FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1" data-s="2026-01-01T17:00" data-z="Europe/London">last workday</button>
+        <button class="chip" data-r="FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30" data-s="2026-01-01T09:00" data-z="UTC">impossible: 30 Feb</button>
+        <button class="chip" data-r="FREQ=DAILY;BYHOUR=25" data-s="2026-01-01T09:00" data-z="UTC">hostile: BYHOUR=25</button>
+        <button class="chip" data-r="FREQ=DAILY;COUNT=2;UNTIL=20270101" data-s="2026-01-01T09:00" data-z="UTC">hostile: COUNT and UNTIL</button>
+      </div>
+    </div>
+    <div class="months" id="cal" aria-label="Calendar view of the results"></div>
     <pre id="out" aria-live="polite">Waiting for Python...</pre>
   </section>
+
+  <section id="engines">
+    <h2>Compare <span>engines</span></h2>
+    <p class="lead">Choose which engines to run on the rule above (read as local time, without a time zone).
+      Dates that differ from recur are shown in red.</p>
+    <div class="panel">
+      <div class="stages" style="margin:0">
+        <button class="sel" id="e-recur" aria-pressed="true" title="recur is the baseline">recur (our engine)</button>
+        <button class="sel eng" data-e="reference" aria-pressed="true">brute-force reference</button>
+        <button class="sel eng" data-e="dateutil" aria-pressed="true">python-dateutil</button>
+        <button class="primary" id="b-compare" disabled>Run comparison</button>
+      </div>
+      <div class="chips">
+        <button class="chip cmp" data-r="FREQ=YEARLY;BYWEEKNO=20;COUNT=4" data-s="2024-05-16T09:00">dateutil differs: BYWEEKNO</button>
+        <button class="chip cmp" data-r="FREQ=WEEKLY;BYDAY=WE,SU;BYSETPOS=1;COUNT=3" data-s="2013-08-04T09:00">dateutil differs: BYSETPOS</button>
+        <button class="chip cmp" data-r="FREQ=MONTHLY;BYMONTHDAY=31;COUNT=5" data-s="2026-01-31T09:00">all agree: the 31st</button>
+      </div>
+      <p id="verdict" aria-live="polite"></p>
+      <div class="engines">
+        <div class="engine" id="col-recur"><h3>recur</h3><ol></ol></div>
+        <div class="engine" id="col-reference"><h3>reference</h3><ol></ol></div>
+        <div class="engine" id="col-dateutil"><h3>dateutil</h3><ol></ol></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="why">
+    <h2>Why we <span>built this</span></h2>
+    <p class="lead">Calendars, bookings, payroll and reminders use short rules like <code>FREQ=MONTHLY;BYDAY=-1FR</code>.
+      When an engine gets one wrong there is often no error. A meeting just appears on the wrong day.</p>
+    <div class="cards">
+      <div class="card reveal"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="17"/><path d="M22 12v10l8 5"/></svg>
+        <h3>Problem: time drifts</h3><p>02:30 does not exist on a spring-forward day. If each date is computed from the previous one, the shift can stick.</p></div>
+      <div class="card reveal"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 22c-4-9-16-9-16 0s12 9 16 0 16-9 16 0-12 9-16 0"/></svg>
+        <h3>Problem: endless search</h3><p>"Every 30 February" never happens. Limiting only the output lets a program search for a very long time.</p></div>
+      <div class="card reveal"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 6l18 31H4z M22 18v9 M22 32v1"/></svg>
+        <h3>Problem: silent guesses</h3><p>Bad input is accepted or dropped, so the user trusts dates the rule never asked for.</p></div>
+      <div class="card reveal"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M7 23l10 10 20-22"/></svg>
+        <h3>Our answer: wall clock</h3><p>Every date is computed from the start date, never from the previous result.</p></div>
+      <div class="card reveal"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 5l15 6v11c0 10-7 15-15 18C14 37 7 32 7 22V11z"/></svg>
+        <h3>Our answer: bounded work</h3><p>Impossible rules are rejected at once or stop at a fixed work budget.</p></div>
+      <div class="card reveal"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="20" cy="20" r="13"/><path d="M30 30l9 9"/></svg>
+        <h3>Our answer: it explains</h3><p><b>why</b> names the rule part that accepts or rejects a date. Errors name the bad token.</p></div>
+    </div>
+  </section>
+
+  <section id="proof">
+    <h2>Proof, <span>not promises</span></h2>
+    <p class="lead">Measured results. No check run so far has found a difference we cannot explain.</p>
+    <div class="panel reveal">
+      <h3>1,430 random rules against rrule.js and python-dateutil</h3>
+      <div class="bar"><span>All three agree</span><div class="track"><div class="fill" style="--w:83.6%"></div></div><em>1195</em></div>
+      <div class="bar"><span>Only rrule.js differs</span><div class="track"><div class="fill" style="--w:11.6%"></div></div><em>166</em></div>
+      <div class="bar"><span>Documented dateutil cases (D1-D5)</span><div class="track"><div class="fill" style="--w:4.8%"></div></div><em>69</em></div>
+      <div class="bar"><span>Unexplained</span><div class="track"><div class="fill" style="--w:0%"></div></div><em>0</em></div>
+      <p class="lead" style="margin:10px 0 0;font-size:.86rem">A further 70 rules did not finish in rrule.js within 0.3 s and are not counted.
+        Details: <a href="https://github.com/RAHUL0408-B/recur-precision/blob/main/docs/COMPARISON.md">COMPARISON.md</a>.</p>
+    </div>
+    <div class="panel">
+      <div class="row" style="margin-top:0">
+        <button class="primary" id="b-self" disabled>Run selfcheck here</button>
+        <button id="b-gauntlet" disabled>Run hostile-input gauntlet</button>
+      </div>
+      <p class="lead" style="margin:8px 0 0;font-size:.9rem">selfcheck replays the RFC examples, races the engine against a brute-force
+        reference, runs hostile input and checks laws such as "move the start 400 years and the series must not change".</p>
+      <pre id="proofout" style="margin-top:10px">Press a button to run the proof in your browser. It can take a minute.</pre>
+    </div>
+  </section>
+
+  <section id="story">
+    <h2>Build <span>story</span></h2>
+    <p class="lead">The code was written inside the contest window. Pick a stage to see what changed.
+      There is no trained AI model here: the engine is hand-written from the RFC.</p>
+    <div class="panel">
+      <div class="stages" id="stagebtns"></div>
+      <div id="stage" aria-live="polite"></div>
+    </div>
+  </section>
 </main>
+<footer>recur &middot; MIT license &middot; Code Olympics Winter Championship 2026, Precision lane &middot;
+  <a href="https://github.com/RAHUL0408-B/recur-precision">source and README</a></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+
+// Hero picture: a month with its Fridays lighting up.
+for (let i = 0; i < 35; i++) {
+  const r = document.createElementNS("http://www.w3.org/2000/svg", "rect"), col = i % 7, row = Math.floor(i / 7);
+  const attrs = { x: 4 + col * 39, y: 20 + row * 40, width: 34, height: 34, rx: 8, class: col === 4 ? "hit" : "cell" };
+  for (const k in attrs) r.setAttribute(k, attrs[k]);
+  if (col === 4) r.style.animationDelay = (row * 0.35) + "s";
+  $("art").appendChild(r);
+}
+
+const STAGES = [
+  ["1. Parser", "A strict hand-written reader", ["No regex on user input, ASCII digits only, 4096 character cap", "Every error names the bad token and its position"]],
+  ["2. Engine", "DAILY to YEARLY", ["Follows the RFC expand/limit table", "A brute-force reference written alongside to check it"]],
+  ["3. Time", "Time zones and sub-daily", ["DST gap and overlap policy taken from RFC 3.3.5", "HOURLY, MINUTELY, SECONDLY step in exact time", "RDATE, EXDATE, explain and why"]],
+  ["4. Hardening", "Hostile input and CI", ["Gauntlet of nasty inputs, work budget", "CI on Linux and Windows, three Python versions"]],
+  ["5. More proof", "Checks that need no answer key", ["Metamorphic laws: COUNT prefix, UNTIL, 400-year shift and more", "Every IANA zone checked for drift", "Unreachable BYSETPOS rejected at once"]],
+  ["6. Now", "A second outside library", ["rrule.js comparison: no unexplained difference for recur", "New page: engine selector, calendar view, proof runner", "MIT license"]]
+];
+STAGES.forEach(([tab, title, items], i) => {
+  const b = el("button", tab);
+  b.onclick = () => {
+    document.querySelectorAll("#stagebtns button").forEach(x => x.classList.toggle("sel", x === b));
+    const ul = el("ul"); items.forEach(t => ul.appendChild(el("li", t)));
+    $("stage").replaceChildren(el("h3", title), ul);
+  };
+  $("stagebtns").appendChild(b);
+  if (i === STAGES.length - 1) b.click();
+});
+
+// Scroll reveal, counters and the active navbar link.
+function countUp(b) {
+  const end = +b.dataset.n, t0 = performance.now();
+  (function step(t) {
+    const p = Math.max(0, Math.min(1, (t - t0) / 900));
+    b.textContent = Math.round(end * p);
+    if (p < 1) requestAnimationFrame(step);
+  })(t0);
+}
+if ("IntersectionObserver" in window) {
+  const seen = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add("seen"); e.target.querySelectorAll("[data-n]").forEach(countUp); seen.unobserve(e.target);
+  }), { threshold: 0.08 });
+  document.querySelectorAll(".reveal").forEach(s => seen.observe(s));
+  const spy = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.hash === "#" + e.target.id));
+  }), { rootMargin: "-45% 0px -50% 0px" });
+  document.querySelectorAll("section[id]").forEach(s => spy.observe(s));
+} else {
+  document.querySelectorAll(".reveal").forEach(s => s.classList.add("seen"));
+}
+</script>
 
 <script src="https://cdn.jsdelivr.net/pyodide/v0.29.3/full/pyodide.js"></script>
 <script>
 const FILES = ["__init__","_dateutil_check","_fuzz","_gauntlet","_metamorphic","_reference","_vectors","budget",
   "calendar_math","cli","engine","errors","explain","model","parser","ruleset","subdaily",
   "tokenizer","validate","zones"];
-const $ = id => document.getElementById(id);
 let py = null;
 
-function setBusy(on) { document.querySelectorAll("button").forEach(b => b.disabled = on); }
-function show(text) { $("out").textContent = text; }
+function setBusy(on) {
+  ["b-next","b-explain","b-why","b-self","b-gauntlet","b-compare"].forEach(i => $(i).disabled = on);
+  document.querySelectorAll(".chip").forEach(b => b.disabled = on);
+}
+const paint = () => new Promise(r => setTimeout(r, 30));
+const call = (name, ...args) => { const f = py.globals.get(name); try { return JSON.parse(f(...args)); } finally { f.destroy(); } };
 
 async function boot() {
   try {
@@ -101,14 +332,16 @@ async function boot() {
     await py.runPythonAsync("import micropip\nawait micropip.install('tzdata')");
     py.FS.mkdir("/home/pyodide/recur");
     for (const name of FILES) {
-      const res = await fetch(`../recur/${name}.py`);
+      const res = await fetch(`../recur/${name}.py`, { cache: "no-cache" });
       if (!res.ok) throw new Error(`cannot load recur/${name}.py (${res.status})`);
       py.FS.writeFile(`/home/pyodide/recur/${name}.py`, await res.text());
     }
     py.runPython(`
-import sys, io, json, contextlib
+import sys, io, json, contextlib, itertools
 sys.path.insert(0, "/home/pyodide")
+import recur
 from recur import cli
+
 def run_cli(args_json):
     args = json.loads(args_json)
     out, err = io.StringIO(), io.StringIO()
@@ -118,28 +351,94 @@ def run_cli(args_json):
         except SystemExit as e:
             code = e.code
     return json.dumps({"out": out.getvalue(), "err": err.getvalue(), "code": code})
+
+def dates(rule, start, tz, n):
+    try:
+        begin = cli.parse_start(start, tz or None)
+        found = itertools.islice(recur.expand(rule, begin), max(1, min(int(n), 200)))
+        return json.dumps([d.strftime("%Y-%m-%d") for d in found])
+    except Exception:
+        return "[]"      # the text output already shows the error
+
+def compare(rule_text, start_text):
+    """The same rule through three engines, as local (floating) time."""
+    from recur._reference import reference_expand, reference_subdaily
+    from recur._dateutil_check import known_divergence
+    fmt = "%Y-%m-%d %H:%M"
+    try:
+        rule = recur.parse(rule_text)
+        start = cli.parse_start(start_text, None)
+        mine = [d.strftime(fmt) for d in itertools.islice(recur.expand(rule, start), 12)]
+    except Exception as e:
+        return json.dumps({"error": str(e)})
+    out = {"recur": mine, "known": known_divergence(rule)}
+    try:
+        from dateutil.rrule import rrulestr
+        out["dateutil"] = [d.strftime(fmt) for d in itertools.islice(rrulestr(rule_text, dtstart=start), 12)]
+    except Exception as e:
+        out["dateutil_error"] = type(e).__name__
+    try:
+        kw = dict(interval=rule.interval, count=rule.count, until=rule.until,
+                  bymonth=rule.by_month, byyearday=rule.by_yearday, bymonthday=rule.by_monthday,
+                  byday=[(d.ordinal, d.weekday) for d in rule.by_day], byhour=rule.by_hour,
+                  byminute=rule.by_minute, bysecond=rule.by_second, bysetpos=rule.by_setpos, wkst=rule.wkst)
+        if rule.freq.name in ("HOURLY", "MINUTELY", "SECONDLY"):
+            ref = reference_subdaily(rule.freq.name, start, **kw)
+        else:
+            ref = reference_expand(rule.freq.name, start, byweekno=rule.by_weekno, limit_days=366 * 20, **kw)
+        out["reference"] = [d.strftime(fmt) for d in itertools.islice(ref, 12)]
+    except Exception as e:
+        out["reference_error"] = type(e).__name__
+    return json.dumps(out)
 `);
     $("status").textContent = "Ready. This is the real engine running locally in your browser.";
+    $("status").className = "ready";
     setBusy(false);
-    show("Pick an example or press 'List dates'.");
-    runNext();
+    await runNext();
   } catch (e) {
     $("status").textContent = "Could not start Python: " + e.message;
-    show("Failed to load.\n" + e.stack);
+    $("out").textContent = "Failed to load.\n" + e.stack;
   }
 }
 
-async function run(args) {
+async function run(args, target = "out") {
   setBusy(true);
-  await new Promise(r => setTimeout(r, 20));   // let the UI repaint before a long run
+  $(target).textContent = "Running...";
+  await paint();                       // let the page repaint before a long run
   try {
-    const res = JSON.parse(py.globals.get("run_cli")(JSON.stringify(args)));
+    const res = call("run_cli", JSON.stringify(args));
     const shown = "$ python -m recur " + args.map(a => /[\s;]/.test(a) ? `'${a}'` : a).join(" ");
-    show(shown + "\n\n" + (res.out || "") + (res.err ? res.err : "") + (res.code ? `\n(exit code ${res.code})` : ""));
+    $(target).textContent = shown + "\n\n" + (res.out || "") + (res.err || "") + (res.code ? `\n(exit code ${res.code})` : "");
   } catch (e) {
-    show("Unexpected error: " + e.message);
+    $(target).textContent = "Unexpected error: " + e.message;
   }
   setBusy(false);
+}
+
+function calendar(days) {
+  const byMonth = new Map();
+  days.forEach(d => {
+    const key = d.slice(0, 7);
+    if (!byMonth.has(key)) byMonth.set(key, new Set());
+    byMonth.get(key).add(+d.slice(8));
+  });
+  const boxes = [...byMonth].slice(0, 8).map(([key, hits]) => {
+    const [y, m] = key.split("-").map(Number);
+    const first = new Date(Date.UTC(2000, m - 1, 1)); first.setUTCFullYear(y);
+    const last = new Date(first); last.setUTCMonth(m, 0);
+    const box = el("div", undefined, "month"), grid = el("div", undefined, "days");
+    box.appendChild(el("h3", first.toLocaleString("en", { month: "long", timeZone: "UTC" }) + " " + y));
+    ["Mo","Tu","We","Th","Fr","Sa","Su"].forEach(n => grid.appendChild(el("i", n)));
+    for (let i = 0; i < (first.getUTCDay() + 6) % 7; i++) grid.appendChild(el("i"));
+    for (let d = 1; d <= last.getUTCDate(); d++) {
+      const cell = el("i", d, hits.has(d) ? "on" : "");
+      if (hits.has(d)) cell.style.animationDelay = (d * 15) + "ms";
+      grid.appendChild(cell);
+    }
+    box.appendChild(grid);
+    return box;
+  });
+  $("cal").replaceChildren(...boxes);
 }
 
 function common() {
@@ -147,14 +446,54 @@ function common() {
   if ($("tz").value.trim()) a.push("--tz", $("tz").value.trim());
   return a;
 }
-const runNext = () => run(["next", $("rule").value.trim(), ...common(), "--limit", $("limit").value.trim() || "8", "--explain"]);
+async function runNext() {
+  const limit = $("limit").value.trim() || "8";
+  await run(["next", $("rule").value.trim(), ...common(), "--limit", limit, "--explain"]);
+  calendar(call("dates", $("rule").value.trim(), $("start").value.trim(), $("tz").value.trim(), /^\d+$/.test(limit) ? limit : "8"));
+}
+
+async function runCompare() {
+  setBusy(true);
+  $("verdict").textContent = "Running..."; $("verdict").className = "";
+  await paint();
+  const on = new Set(["recur", ...[...document.querySelectorAll(".eng.sel")].map(b => b.dataset.e)]);
+  let res;
+  try { res = call("compare", $("rule").value.trim(), $("start").value.trim()); }
+  catch (e) { res = { error: e.message }; }
+  const differs = [], failed = [];
+  ["recur", "reference", "dateutil"].forEach(n => {
+    const col = $("col-" + n), list = col.querySelector("ol");
+    col.classList.toggle("off", !on.has(n));
+    list.replaceChildren();
+    if (!on.has(n) || res.error) return;
+    if (res[n + "_error"]) { list.appendChild(el("li", res[n + "_error"])); failed.push(n); return; }
+    res[n].forEach((d, i) => list.appendChild(el("li", d, d === res.recur[i] ? "" : "diff")));
+    if (JSON.stringify(res[n]) !== JSON.stringify(res.recur)) differs.push(n);
+  });
+  const v = $("verdict");
+  if (res.error) { v.textContent = "recur rejects this input: " + res.error; v.className = "bad"; }
+  else if (differs.length) {
+    v.textContent = differs.join(" and ") + " differs from recur" +
+      (res.known ? ". Documented case " + res.known + " (see docs/DIVERGENCES.md)." : ".");
+    v.className = "bad";
+  }
+  else if (failed.length) { v.textContent = failed.join(" and ") + " could not run this rule."; v.className = "bad"; }
+  else if (on.size === 1) { v.textContent = "Select at least one other engine to compare."; v.className = ""; }
+  else { v.textContent = "The selected engines give the same dates (first 12)."; v.className = "ok"; }
+  setBusy(false);
+}
+
 $("b-next").onclick = runNext;
 $("b-explain").onclick = () => run(["explain", $("rule").value.trim()]);
 $("b-why").onclick = () => run(["why", $("rule").value.trim(), $("why-date").value.trim(), ...common()]);
-$("b-self").onclick = () => run(["selfcheck", "--cases", "60"]);
-$("b-gauntlet").onclick = () => run(["gauntlet"]);
+$("b-self").onclick = () => run(["selfcheck", "--cases", "60"], "proofout");
+$("b-gauntlet").onclick = () => run(["gauntlet"], "proofout");
+$("b-compare").onclick = runCompare;
+document.querySelectorAll(".eng").forEach(b => b.onclick = () => b.setAttribute("aria-pressed", b.classList.toggle("sel")));
 document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
-  $("rule").value = c.dataset.r; $("start").value = c.dataset.s; $("tz").value = c.dataset.z;
+  $("rule").value = c.dataset.r; $("start").value = c.dataset.s;
+  if (c.classList.contains("cmp")) return runCompare();
+  $("tz").value = c.dataset.z;
   runNext();
 });
 setBusy(true);
