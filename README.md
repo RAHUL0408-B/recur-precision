@@ -1,4 +1,4 @@
-# recur: a strict RFC 5545 recurrence-rule engine
+# RightDay (engine: recur), a strict RFC 5545 recurrence-rule engine
 
 **Discipline: Precision.** Code Olympics Winter 2026. Solo entry.
 
@@ -21,7 +21,7 @@ python -m recur selfcheck           # live proof: RFC examples, independent refe
 Python 3.9 or newer. The engine itself imports only the standard library
 (`zoneinfo` needs the `tzdata` package on Windows).
 
-Last full local run: `284 passed, 19 deselected, 1 warning in 28.6s` (the 19 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
+Last full local run: `313 passed, 19 deselected, 1 warning in 29.2s` (the 19 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
 
 ### Use it
 
@@ -64,6 +64,19 @@ print(recur.explain("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"))      # plain English
 print(recur.why("FREQ=MONTHLY;BYDAY=-1FR", start, dt.date(2026, 2, 20)))
 rs = recur.RuleSet(start, "FREQ=DAILY;COUNT=5", exdates=[start])  # RDATE / EXDATE
 ```
+
+### Paste iCalendar lines, see where input is wrong
+
+```
+python -m recur 'DTSTART;TZID=Europe/Paris:20261218T090000
+RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=3'
+```
+
+The same text can come from standard input (`python -m recur -`). One DTSTART
+line and one RRULE line; folded lines and other properties are rejected.
+A malformed rule or line is shown with `^^^` under the bad part (rules that are
+valid line by line but forbidden together get a message without a mark).
+Tests: `tests/test_icalinput.py`.
 
 ## What makes it different
 
