@@ -153,3 +153,21 @@ def test_parse_error_messages_name_the_problem():
         with pytest.raises(recur.ParseError) as e:
             recur.parse(text)
         assert word in str(e.value)
+
+
+def test_unreachable_setpos_is_rejected_at_once():
+    import time
+    import datetime as dt
+    from recur import expand
+    from recur.errors import ValidationError
+    import pytest
+    start = dt.datetime(2026, 3, 15, 9)
+    t0 = time.time()
+    for rule in ("FREQ=DAILY;BYMONTHDAY=-1,-2;BYSETPOS=-2",
+                 "FREQ=DAILY;BYHOUR=9,9;BYSETPOS=2",
+                 "FREQ=WEEKLY;BYDAY=MO;BYSETPOS=8"):
+        with pytest.raises(ValidationError, match="never match"):
+            list(expand(rule, start))
+    assert time.time() - t0 < 0.5
+    # reachable positions still work
+    assert len(list(expand("FREQ=DAILY;BYHOUR=9,17;BYSETPOS=2;COUNT=3", start))) == 3

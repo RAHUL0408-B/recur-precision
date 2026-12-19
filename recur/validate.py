@@ -23,8 +23,35 @@ def _monthday_can_match(rule):
     return any(abs(d) <= _MAX_DIM[m] for d in rule.by_monthday for m in months)
 
 
+def _setpos_unreachable(rule, kind):
+    """True if no BYSETPOS value can ever select anything.
+
+    A DAILY period holds one day and a WEEKLY period seven, so the set
+    in each period has at most days x times members. A position beyond
+    that size can never be picked (for example BYSETPOS=2 with
+    FREQ=DAILY and no BYHOUR).
+    """
+    if rule.freq is Freq.DAILY:
+        days = 1
+    elif rule.freq is Freq.WEEKLY:
+        days = 7
+    else:
+        return False
+    if kind == "date":
+        times = 1
+    else:
+        times = (len(set(rule.by_hour)) or 1) * (len(set(rule.by_minute)) or 1) \
+            * (len(set(rule.by_second)) or 1)
+    return all(abs(p) > days * times for p in rule.by_setpos)
+
+
 def validate(rule, kind):
     f = rule.freq
+    if rule.by_setpos and _setpos_unreachable(rule, kind):
+        raise ValidationError(
+            "this rule can never match: BYSETPOS "
+            f"{', '.join(str(p) for p in rule.by_setpos)} is larger than "
+            "the number of occurrences in one period")
     if rule.by_monthday and not _monthday_can_match(rule):
         raise ValidationError(
             "this rule can never match: no month in BYMONTH has a day "
