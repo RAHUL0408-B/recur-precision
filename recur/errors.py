@@ -30,3 +30,25 @@ class ZoneError(RecurError):
 
 class BudgetExceededError(RecurError):
     """The work limit was reached before the request could be finished."""
+
+
+def pointer(source, position, width=72):
+    """Two lines showing `source` with ^^^ under the part at `position`.
+
+    `position` counts from after an optional 'RRULE:' prefix, as the parser
+    does. Output is always printable ASCII, and long input is cropped.
+    """
+    if source[:6].upper() == "RRULE:":
+        position += 6
+    if position < 0 or position > len(source):
+        return ""
+    shown = "".join(c if 32 <= ord(c) <= 126 else "?" for c in source)
+    if position < len(source) and 33 <= ord(source[position]) <= 126:
+        end = source.find(";", position)
+        length = (len(source) if end == -1 else end) - position
+    else:
+        length = 1
+    start = max(0, position - width // 2)
+    line = shown[start:start + width]
+    marks = "^" * max(1, min(length, width - (position - start)))
+    return f"  {line}\n  {' ' * (position - start)}{marks}"

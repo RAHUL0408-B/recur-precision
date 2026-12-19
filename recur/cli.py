@@ -7,6 +7,8 @@ from itertools import islice
 
 from . import (Budget, BudgetExceededError, RecurError, explain, expand, parse,
                why)
+from .errors import ParseError, pointer
+from .icalinput import MAX_BLOCK, looks_like_block, parse_block
 from .zones import get_zone
 
 COMMANDS = {"next", "explain", "why", "selfcheck", "gauntlet"}
@@ -43,6 +45,23 @@ def fmt(value):
     return value.strftime("%a %Y-%m-%d")
 
 
+def read_rule(a):
+    """Turn the rule argument into (rule_text, dtstart or None).
+
+    The argument may be a bare rule, 'DTSTART...' plus 'RRULE:...' lines, or
+    '-' to read either form from standard input.
+    """
+    text = sys.stdin.read(MAX_BLOCK + 1) if a.rule == "-" else a.rule
+    a.source = text
+    if not looks_like_block(text):
+        return text, None
+    rule, start = parse_block(text)
+    a.source = rule
+    if start is not None and (getattr(a, "start", None) or getattr(a, "tz", None)):
+        raise RecurError("the input already has DTSTART; drop --start and --tz")
+    return rule, start
+
+
 def build_parser():
     p = argparse.ArgumentParser(
         prog="recur", description="Strict RFC 5545 recurrence rules.",
@@ -64,7 +83,7 @@ def build_parser():
     w = sub.add_parser("why", help="why is / is not a date in the series?")
     w.add_argument("rule")
     w.add_argument("date")
-    w.add_argument("--start", required=True)
+    w.add_argument("--start", default=None, help="needed without a DTSTART line")
     w.add_argument("--tz", default=None)
     s = sub.add_parser("selfcheck", help="prove the engine correct, live")
     s.add_argument("--seed", type=int, default=2026)
@@ -74,11 +93,13 @@ def build_parser():
 
 
 def cmd_next(a, out):
-    start = parse_start(a.start, a.tz) if a.start else dt.datetime.combine(
-        dt.date.today(), dt.time())
+    text, start = read_rule(a)
+    if start is None:
+        start = parse_start(a.start, a.tz) if a.start else dt.datetime.combine(
+            dt.date.today(), dt.time())
     if a.explain:
-        print(explain(a.rule), file=out)
-    rule = parse(a.rule)
+        print(explain(text), file=out)
+    rule = parse(text)
     got = list(islice(expand(rule, start, budget=Budget()), a.limit))
     if a.json:
         json.dump([g.isoformat() for g in got], out, indent=1)
@@ -88,6 +109,15 @@ def cmd_next(a, out):
             print(fmt(g), file=out)
         if not got:
             print("(no occurrences)", file=out)
+
+
+def cmd_why(a, out):
+    text, start = read_rule(a)
+    if start is None:
+        if not a.start:
+            raise RecurError("why needs --start or a DTSTART line")
+        start = parse_start(a.start, a.tz)
+    print(why(text, start, dt.date.fromisoformat(a.date)), file=out)
 
 
 def cmd_selfcheck(a, out):
@@ -152,7 +182,8 @@ def cmd_gauntlet(a, out):
 def main(argv=None, out=None):
     out = out or sys.stdout
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
+    if argv and argv[0] not in COMMANDS and (
+            argv[0] == "-" or not argv[0].startswith("-")):
         argv.insert(0, "next")  # bare rule text means `next`
     parser = build_parser()
     a = parser.parse_args(argv)
@@ -163,11 +194,9 @@ def main(argv=None, out=None):
         if a.command == "next":
             cmd_next(a, out)
         elif a.command == "explain":
-            print(explain(a.rule), file=out)
+            print(explain(read_rule(a)[0]), file=out)
         elif a.command == "why":
-            start = parse_start(a.start, a.tz)
-            day = dt.date.fromisoformat(a.date)
-            print(why(a.rule, start, day), file=out)
+            cmd_why(a, out)
         elif a.command == "selfcheck":
             return cmd_selfcheck(a, out)
         elif a.command == "gauntlet":
@@ -177,5 +206,9 @@ def main(argv=None, out=None):
         return 3
     except (RecurError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
+        if isinstance(e, ParseError) and e.position is not None:
+            marked = pointer(getattr(e, "source", getattr(a, "source", "")), e.position)
+            if marked:
+                print(marked, file=sys.stderr)
         return 2
     return 0
