@@ -21,7 +21,7 @@ python -m recur selfcheck           # live proof: RFC examples, independent refe
 Python 3.9 or newer. The engine itself imports only the standard library
 (`zoneinfo` needs the `tzdata` package on Windows).
 
-Last full local run: `274 passed, 13 deselected, 1 warning in 23.69s` (the 13 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
+Last full local run: `283 passed, 19 deselected, 1 warning in 28.7s` (the 19 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
 
 ### Use it
 
@@ -70,7 +70,9 @@ rs = recur.RuleSet(start, "FREQ=DAILY;COUNT=5", exdates=[start])  # RDATE / EXDA
 1. **It proves itself on demand.** `python -m recur selfcheck` replays the RFC's
    worked examples, races the engine against a brute-force reference written
    separately (`recur/_reference.py`, no shared code) on random rules, runs a
-   hostile-input gauntlet, and cross-checks python-dateutil:
+   hostile-input gauntlet, cross-checks python-dateutil, and tests six "laws" that need no expected answer
+   (for example: moving DTSTART 400 years later must give the same series, because
+   the Gregorian calendar repeats every 146,097 days = a whole number of weeks):
 
 ```
 recur selfcheck (seed 2026): proving the engine live
@@ -79,6 +81,7 @@ recur selfcheck (seed 2026): proving the engine live
  PASS  engine vs independent reference, HOURLY..SECONDLY 117 random rules, 0 differences (33 skipped)
  PASS  hostile-input gauntlet                         27/27 ended cleanly, slowest 0.21s
  PASS  third opinion: python-dateutil                 115 agree, 0 unexplained, 21 in known divergences
+ PASS  metamorphic laws (400-year shift, UNTIL...)    68 random rules x 6 laws, 0 violations (7 skipped)
 ALL CHECKS PASSED
 ```
 
@@ -131,6 +134,8 @@ Mon 2007-03-12 02:30 -0400
 | Invariants in 12 awkward zones (Dublin's negative DST, Casablanca, Chatham +12:45, Samoa, Lord Howe...): strictly increasing instants, COUNT and UNTIL respected, no wall-clock drift, text round-trips | `tests/test_properties.py` |
 | Every one of the ~600 IANA zones: a daily series over 400 days never repeats an instant and never drifts off its wall time except inside a real gap (the 800-day, two-times version is `slow`) | `tests/test_zones_dst.py::test_every_iana_zone_daily_never_drifts_or_repeats` |
 | Rules that can never match (30 February, BYSETPOS beyond the period size) are rejected up front | `tests/test_hostile.py::test_unreachable_setpos_is_rejected_at_once` |
+| Metamorphic laws on random rules: COUNT=k is a prefix of the open series; UNTIL = k-th result gives exactly k; DTSTART +400 years gives the same series; UTC equals floating wall times; `to_text()` round-trips; `why` agrees with the engine on every day. A test proves the checker fails when a law is broken | `tests/test_metamorphic.py` |
+| No secret patterns, key files or large files in the repository | `tests/test_repo_hygiene.py` |
 | CLI: `--limit` capped, error text always ASCII, closed pipe (`| head`) is quiet on Linux and Windows, exit codes | `tests/test_cli.py` |
 
 ## What it does NOT handle (on purpose, stated so nothing is claimed without proof)
@@ -166,6 +171,7 @@ zone last, and reports everything through one exception family (`RecurError`).
 recur/            parser, validator, engine, subdaily engine, zones, ruleset, explain, cli
 recur/_reference.py   independent brute-force oracle (also run by selfcheck)
 recur/_vectors.py     the RFC examples as data
+recur/_metamorphic.py laws that must hold for any correct engine (prefix, UNTIL, 400-year shift, UTC, round trip, why)
 recur/_gauntlet.py    the hostile inputs
 tests/            pytest suite
 docs/             DECISIONS.md, DIVERGENCES.md
