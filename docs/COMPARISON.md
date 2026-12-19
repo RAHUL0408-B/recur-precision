@@ -1,0 +1,30 @@
+# Three-way comparison: recur, rrule.js 2.8.1, python-dateutil 2.9
+
+Random rules (floating local time, first 40 occurrences), seed 2026. 3,494 rules
+that recur accepts were generated; 1,500 of them (six parts of 250) were run
+through rrule.js. 70 did not finish in rrule.js within 0.3 s and are not counted.
+
+| Outcome over the 1,430 finished rules | Rules |
+|---|---|
+| All three give the same dates | 1,195 |
+| Only rrule.js differs (recur and dateutil agree) | 166 |
+| recur differs from dateutil, each one a documented case D1-D5 ([DIVERGENCES.md](DIVERGENCES.md)) | 69 |
+| Unexplained difference for recur | **0** |
+
+Of the 166 rrule.js-only cases, 96 are output that is not in time order (often a
+BYHOUR list written as `12,10`). Others include the same date emitted twice with
+repeated BYSETPOS matches, and different times of day. We did not report or
+analyse each of them further: two independent implementations agree there.
+
+rrule.js is a port of python-dateutil, so it is not a fully independent opinion
+on the D1-D5 cases.
+
+## Run it yourself
+
+    pip install -r requirements.txt
+    npm install rrule@2.8.1 --ignore-scripts          # in a separate empty folder
+    PYTHONPATH=. python tools/compare_rrulejs/gen.py 2026 1500 cases.json
+    node tools/compare_rrulejs/cmp.js /path/to/node_modules/rrule cases.json diffs.json
+
+The first command after install writes the cases; the second prints the tally and
+writes every difference to `diffs.json`. rrule.js is not a dependency of recur.
