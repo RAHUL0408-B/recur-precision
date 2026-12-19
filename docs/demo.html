@@ -19,11 +19,16 @@
   .b3 { background:var(--g3); bottom:-20vw; left:20vw; animation-delay:-12s; }
   @keyframes drift { to { transform:translate(8vw,6vh) scale(1.15); } }
 
-  nav { position:sticky; top:0; z-index:10; backdrop-filter:blur(14px); background:#0b0d17cc; border-bottom:1px solid var(--line); }
-  .navin { max-width:1040px; margin:0 auto; padding:10px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:4px 18px; }
-  .brand { font-weight:800; font-size:1.25rem; margin-right:auto; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  nav a { color:var(--dim); text-decoration:none; font-size:.92rem; padding:4px 0; border-bottom:2px solid transparent; }
-  nav a:hover, nav a.on { color:var(--text); border-bottom-color:var(--g2); }
+  nav { position:fixed; inset:0 auto 0 0; width:230px; z-index:10; display:flex; flex-direction:column; gap:4px;
+        padding:20px 14px; overflow-y:auto; backdrop-filter:blur(14px); background:#0e1120e6; border-right:1px solid var(--line); }
+  .brand { font-weight:800; font-size:1.6rem; padding:0 10px; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  nav small { color:var(--dim); padding:0 10px 14px; border-bottom:1px solid var(--line); margin-bottom:8px; }
+  nav h4 { margin:12px 10px 2px; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); }
+  nav a { color:var(--dim); text-decoration:none; font-size:.94rem; padding:8px 10px; border-radius:8px; border-left:3px solid transparent; }
+  nav a:hover { color:var(--text); background:#1b2036; }
+  nav a.on { color:var(--text); background:linear-gradient(90deg,#6366f133,#ec489922,transparent); border-left-color:var(--g2); }
+  .page { margin-left:230px; }
+  html { scroll-padding-top:12px; }
 
   main { max-width:1040px; margin:0 auto; padding:0 16px 40px; }
   section { padding-top:36px; }
@@ -99,6 +104,15 @@
   .reveal.seen { opacity:1; transform:none; }
   footer { text-align:center; color:var(--dim); font-size:.88rem; padding:30px 16px; border-top:1px solid var(--line); }
   a { color:#f9a8d4; }
+  @media (max-width:900px) {
+    nav { position:sticky; inset:auto; top:0; width:auto; flex-direction:row; flex-wrap:nowrap; align-items:center; overflow-x:auto; padding:8px 10px;
+          border-right:0; border-bottom:1px solid var(--line); white-space:nowrap; }
+    nav small, nav h4 { display:none; }
+    nav a { border-left:0; padding:6px 9px; }
+    .brand { font-size:1.2rem; }
+    .page { margin-left:0; }
+    html { scroll-padding-top:60px; }
+  }
   @media (max-width:760px) {
     .hero, .cards, .engines { grid-template-columns:1fr; }
     .stats, .grid { grid-template-columns:1fr 1fr; } .grid > :first-child { grid-column:1 / -1; }
@@ -118,15 +132,27 @@
 </svg>
 <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 
-<nav aria-label="Sections"><div class="navin">
+<nav aria-label="Sections">
   <span class="brand">recur</span>
-  <a href="#demo">Live demo</a><a href="#engines">Compare engines</a><a href="#why">Why</a>
-  <a href="#proof">Proof</a><a href="#story">Build story</a>
+  <small>RFC 5545 rule engine</small>
+  <h4>Use it</h4>
+  <a href="#home">Overview</a>
+  <a href="#demo">1. Live demo</a>
+  <a href="#engines">2. Compare engines</a>
+  <h4>Understand it</h4>
+  <a href="#why">3. Why we built it</a>
+  <a href="#proof">4. Proof</a>
+  <a href="#story">5. Build story</a>
+  <h4>Code</h4>
   <a href="https://github.com/RAHUL0408-B/recur-precision">GitHub</a>
-</div></nav>
+  <a href="https://github.com/RAHUL0408-B/recur-precision#readme">README</a>
+  <a href="https://github.com/RAHUL0408-B/recur-precision/blob/main/docs/DECISIONS.md">Decisions</a>
+  <a href="https://github.com/RAHUL0408-B/recur-precision/blob/main/docs/COMPARISON.md">Comparison</a>
+</nav>
+<div class="page">
 
 <main>
-  <section class="hero">
+  <section class="hero" id="home">
     <div>
       <h1>Repeating dates,<br><span>exactly right.</span></h1>
       <p class="lead">A strict RFC 5545 recurrence-rule engine. This page runs the <b>real</b> Python package
@@ -144,7 +170,7 @@
   </div>
 
   <section id="demo">
-    <h2>Live <span>demo</span></h2>
+    <h2>1. Live <span>demo</span></h2>
     <p id="status" role="status">Loading Python (about 10 MB, once)...</p>
     <div class="panel">
       <div class="grid">
@@ -175,7 +201,7 @@
   </section>
 
   <section id="engines">
-    <h2>Compare <span>engines</span></h2>
+    <h2>2. Compare <span>engines</span></h2>
     <p class="lead">Choose which engines to run on the rule above (read as local time, without a time zone).
       Dates that differ from recur are shown in red.</p>
     <div class="panel">
@@ -200,7 +226,7 @@
   </section>
 
   <section id="why">
-    <h2>Why we <span>built this</span></h2>
+    <h2>3. Why we <span>built this</span></h2>
     <p class="lead">Calendars, bookings, payroll and reminders use short rules like <code>FREQ=MONTHLY;BYDAY=-1FR</code>.
       When an engine gets one wrong there is often no error. A meeting just appears on the wrong day.</p>
     <div class="cards">
@@ -220,7 +246,7 @@
   </section>
 
   <section id="proof">
-    <h2>Proof, <span>not promises</span></h2>
+    <h2>4. Proof, <span>not promises</span></h2>
     <p class="lead">Measured results. No check run so far has found a difference we cannot explain.</p>
     <div class="panel reveal">
       <h3>1,430 random rules against rrule.js and python-dateutil</h3>
@@ -243,7 +269,7 @@
   </section>
 
   <section id="story">
-    <h2>Build <span>story</span></h2>
+    <h2>5. Build <span>story</span></h2>
     <p class="lead">The code was written inside the contest window. Pick a stage to see what changed.
       There is no trained AI model here: the engine is hand-written from the RFC.</p>
     <div class="panel">
@@ -254,6 +280,7 @@
 </main>
 <footer>recur &middot; MIT license &middot; Code Olympics Winter Championship 2026, Precision lane &middot;
   <a href="https://github.com/RAHUL0408-B/recur-precision">source and README</a></footer>
+</div>
 
 <script>
 const $ = id => document.getElementById(id);
