@@ -21,7 +21,7 @@ python -m recur selfcheck           # live proof: RFC examples, independent refe
 Python 3.9 or newer. The engine itself imports only the standard library
 (`zoneinfo` needs the `tzdata` package on Windows).
 
-Last full local run: `253 passed, 12 deselected, 1 warning in 7.56s`
+Last full local run: `274 passed, 13 deselected, 1 warning in 23.69s` (the 13 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
 
 ### Use it
 
@@ -129,6 +129,8 @@ Mon 2007-03-12 02:30 -0400
 | CLI output and exit codes (0 ok, 2 bad rule, 3 work budget) | `tests/test_cli.py` |
 | 27-case hostile gauntlet ends cleanly in under 2 s each | `tests/test_gauntlet.py`, `python -m recur gauntlet` |
 | Invariants in 12 awkward zones (Dublin's negative DST, Casablanca, Chatham +12:45, Samoa, Lord Howe...): strictly increasing instants, COUNT and UNTIL respected, no wall-clock drift, text round-trips | `tests/test_properties.py` |
+| Every one of the ~600 IANA zones: a daily series over 400 days never repeats an instant and never drifts off its wall time except inside a real gap (the 800-day, two-times version is `slow`) | `tests/test_zones_dst.py::test_every_iana_zone_daily_never_drifts_or_repeats` |
+| Rules that can never match (30 February, BYSETPOS beyond the period size) are rejected up front | `tests/test_hostile.py::test_unreachable_setpos_is_rejected_at_once` |
 | CLI: `--limit` capped, error text always ASCII, closed pipe (`| head`) is quiet on Linux and Windows, exit codes | `tests/test_cli.py` |
 
 ## What it does NOT handle (on purpose, stated so nothing is claimed without proof)
