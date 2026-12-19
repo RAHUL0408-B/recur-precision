@@ -45,7 +45,7 @@
   #rule { font-size:1.12rem; padding:12px; }
   input:focus, select:focus, textarea:focus { border-color:var(--accent); outline:2px solid var(--accent); outline-offset:0; }
   .fields { display:grid; gap:12px; grid-template-columns:1.2fr 1.4fr 90px; margin-top:12px; }
-  .picks { display:grid; gap:12px; grid-template-columns:1fr 1fr; margin-bottom:12px; }
+  .picks { display:grid; gap:12px; grid-template-columns:1fr 1fr 1fr; margin-bottom:12px; }
   [hidden] { display:none !important; }
   button { font:inherit; font-size:.92rem; padding:7px 14px; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:7px; cursor:pointer; }
   button:hover:not(:disabled) { border-color:var(--accent); }
@@ -81,6 +81,7 @@
   .col li.diff { color:var(--bad); font-weight:700; }
   .checks label { display:inline-flex; gap:6px; align-items:center; margin:0 14px 0 0; color:var(--ink); }
   .checks input { width:auto; }
+  tr.diff td { color:var(--bad); font-weight:700; }
   .ok { color:var(--ok); } .bad { color:var(--bad); }
   footer { border-top:1px solid var(--line); padding:20px; text-align:center; font-size:.86rem; color:var(--dim); }
 
@@ -103,7 +104,7 @@
   <a href="#start-here">New here?</a>
   <a href="#examples">Real-life examples</a>
   <h4>Check our work</h4>
-  <a href="#engines">Compare engines</a>
+  <a href="#engines">Engines we checked</a>
   <a href="#proof">Tests and proof</a>
   <h4>Project</h4>
   <a href="https://github.com/RAHUL0408-B/recur-precision">Source code</a>
@@ -126,6 +127,12 @@
         <div><label for="mode">Mode</label><select id="mode">
           <option value="list">List the dates</option>
           <option value="why">Why is a date in or out?</option></select></div>
+        <div><label for="engine">Engine</label><select id="engine">
+          <option value="recur">recur, current (recommended)</option>
+          <option value="first">recur, first night version</option>
+          <option value="reference">brute-force reference</option>
+          <option value="dateutil">python-dateutil</option>
+          <option value="rrulejs">rrule.js 2.8.1</option></select></div>
       </div>
       <div id="rule-box"><label for="rule">Rule</label><input id="rule" class="mono" value="FREQ=MONTHLY;BYDAY=-1FR" spellcheck="false" autocomplete="off" maxlength="4096"></div>
       <div id="lines-box" hidden><label for="lines">DTSTART and RRULE lines</label>
@@ -148,6 +155,7 @@ RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=6</textarea></div>
     <div class="box" id="error" role="alert" hidden><b>This input cannot be used.</b> <span id="errtext"></span><pre id="mark" hidden></pre></div>
     <div id="answer" hidden>
       <p id="sentence"></p>
+      <p id="note" class="small" aria-live="polite" hidden></p>
       <pre id="whytext" hidden></pre>
       <div class="results" id="results">
         <div class="box"><table><thead><tr><th>#</th><th>Date</th><th>Day</th><th>Time</th><th id="offhead">UTC offset</th></tr></thead><tbody id="rows"></tbody></table>
@@ -177,21 +185,17 @@ RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=6</textarea></div>
   </section>
 
   <section id="engines">
-    <h2>Compare engines</h2>
-    <p class="dim">Runs the rule above through our engine and through others, as local time without a time zone. Differences are marked in red.</p>
-    <div class="box">
-      <div class="checks"><label><input type="checkbox" checked disabled>recur</label>
-        <label><input type="checkbox" class="eng" value="reference" checked>brute-force reference</label>
-        <label><input type="checkbox" class="eng" value="dateutil" checked>python-dateutil</label></div>
-      <div class="row"><button class="primary" id="b-compare" disabled>Compare</button>
-        <button class="cmp" data-r="FREQ=YEARLY;BYWEEKNO=20;COUNT=4" data-s="2024-05-16T09:00">Show a known difference</button></div>
-      <p id="verdict" aria-live="polite" style="margin:12px 0 8px;font-weight:600"></p>
-      <div class="cols">
-        <div class="col" id="col-recur"><h3>recur</h3><ol></ol></div>
-        <div class="col" id="col-reference"><h3>reference</h3><ol></ol></div>
-        <div class="col" id="col-dateutil"><h3>dateutil</h3><ol></ol></div>
-      </div>
-    </div>
+    <h2>Engines we checked</h2>
+    <p class="dim">Pick any of these in the <b>Engine</b> list above and try your own rule. Rows that differ from recur turn red.</p>
+    <div class="box"><table><thead><tr><th>Engine</th><th>RFC examples (31)</th><th>Against current recur, on random rules</th></tr></thead><tbody>
+      <tr><td>recur, current</td><td>31 of 31</td><td>(the baseline)</td></tr>
+      <tr><td>recur, first night</td><td>31 of 31</td><td>1,124 of 1,125 date rules identical; the other one is impossible and is now refused. It had no hourly, minutely or secondly support.</td></tr>
+      <tr><td>Brute-force reference</td><td>31 of 31</td><td>No differences</td></tr>
+      <tr><td>python-dateutil</td><td>31 of 31</td><td>69 of 1,430 differ, all documented</td></tr>
+      <tr><td>rrule.js</td><td>31 of 31</td><td>235 of 1,430 differ, 69 of them the same documented cases; 70 more did not finish in 0.3 s</td></tr>
+    </tbody></table>
+    <p class="small dim" style="margin-top:10px">Every engine passes the RFC examples, so those alone cannot rank them. The differences show up on unusual rules.</p>
+    <div class="row"><button class="cmp" data-r="FREQ=YEARLY;BYWEEKNO=20;COUNT=4" data-s="2024-05-16T09:00">Try a rule where dateutil differs</button></div></div>
   </section>
 
   <section id="proof">
@@ -250,7 +254,7 @@ const FILES = ["__init__","_dateutil_check","_fuzz","_gauntlet","_metamorphic","
   "tokenizer","validate","zones"];
 let py = null, timer = null, lastDates = "";
 
-const BUTTONS = ["b-run","b-self","b-gauntlet","b-compare"];
+const BUTTONS = ["b-run","b-self","b-gauntlet"];
 function setBusy(on) {
   BUTTONS.forEach(i => $(i).disabled = on);
   document.querySelectorAll("button[data-r]").forEach(b => b.disabled = on);
@@ -319,40 +323,43 @@ def run_cli(args_json):
             code = e.code
     return json.dumps({"out": out.getvalue(), "err": err.getvalue(), "code": code})
 
-def compare(text, start_text):
-    """The same rule through three engines, as local (floating) time."""
-    from recur._reference import reference_expand, reference_subdaily
-    from recur._dateutil_check import known_divergence
-    fmt = "%Y-%m-%d %H:%M"
+def body_and_local(text, start, tz):
+    """Rule text without prefix, and the start as local (floating) time."""
+    text, begin = read(text, start, tz)
+    if text[:6].upper() == "RRULE:":
+        text = text[6:]
+    if not hasattr(begin, "hour"):
+        import datetime
+        begin = datetime.datetime.combine(begin, datetime.time())
+    return text, begin.replace(tzinfo=None)
+
+def other(name, text, start_text, tz, n):
+    """The same rule through another engine, as local time."""
     try:
-        text, start = read(text, start_text, None)
-        if getattr(start, "tzinfo", None):
-            start = start.replace(tzinfo=None)
-        if text[:6].upper() == "RRULE:":
-            text = text[6:]
-        rule = recur.parse(text)
-        mine = [d.strftime(fmt) for d in itertools.islice(recur.expand(rule, start), 12)]
-    except Exception as e:
-        return json.dumps({"error": str(e)})
-    out = {"recur": mine, "known": known_divergence(rule)}
-    try:
-        from dateutil.rrule import rrulestr
-        out["dateutil"] = [d.strftime(fmt) for d in itertools.islice(rrulestr(text, dtstart=start), 12)]
-    except Exception as e:
-        out["dateutil_error"] = type(e).__name__
-    try:
-        kw = dict(interval=rule.interval, count=rule.count, until=rule.until,
-                  bymonth=rule.by_month, byyearday=rule.by_yearday, bymonthday=rule.by_monthday,
-                  byday=[(d.ordinal, d.weekday) for d in rule.by_day], byhour=rule.by_hour,
-                  byminute=rule.by_minute, bysecond=rule.by_second, bysetpos=rule.by_setpos, wkst=rule.wkst)
-        if rule.freq.name in ("HOURLY", "MINUTELY", "SECONDLY"):
-            ref = reference_subdaily(rule.freq.name, start, **kw)
+        body, start = body_and_local(text, start_text, tz)
+        if name == "rrulejs":
+            return json.dumps({"body": body, "start": start.strftime("%Y-%m-%dT%H:%M:%S")})
+        if name == "first":
+            import recur_first
+            found = recur_first.expand(recur_first.parse(body), start)
+        elif name == "dateutil":
+            from dateutil.rrule import rrulestr
+            found = rrulestr(body, dtstart=start)
         else:
-            ref = reference_expand(rule.freq.name, start, byweekno=rule.by_weekno, limit_days=366 * 20, **kw)
-        out["reference"] = [d.strftime(fmt) for d in itertools.islice(ref, 12)]
+            from recur._reference import reference_expand, reference_subdaily
+            rule = recur.parse(body)
+            kw = dict(interval=rule.interval, count=rule.count, until=rule.until,
+                      bymonth=rule.by_month, byyearday=rule.by_yearday, bymonthday=rule.by_monthday,
+                      byday=[(d.ordinal, d.weekday) for d in rule.by_day], byhour=rule.by_hour,
+                      byminute=rule.by_minute, bysecond=rule.by_second, bysetpos=rule.by_setpos, wkst=rule.wkst)
+            if rule.freq.name in ("HOURLY", "MINUTELY", "SECONDLY"):
+                found = reference_subdaily(rule.freq.name, start, **kw)
+            else:
+                found = reference_expand(rule.freq.name, start, byweekno=rule.by_weekno, limit_days=366 * 20, **kw)
+        rows = [[d.strftime("%Y-%m-%d"), d.strftime("%A"), d.strftime("%H:%M")] for d in itertools.islice(found, int(n))]
+        return json.dumps({"rows": rows})
     except Exception as e:
-        out["reference_error"] = type(e).__name__
-    return json.dumps(out)
+        return json.dumps({"error": type(e).__name__ + ": " + str(e)[:200]})
 `);
     $("status").textContent = "Ready. The real engine is running in your browser.";
     $("status").className = "small ready";
@@ -396,13 +403,15 @@ function commandLine(why) {
   return parts.join(" ");
 }
 
-function solve() {
+let run = 0;
+async function solve() {
   if (!py || $("b-run").disabled) return;
   const why = $("mode").value === "why";
   const res = call("solve", ruleText(), $("start").value.trim(), lines() ? "" : $("tz").value.trim(),
                    String(count()), why ? $("why-date").value : "");
   const bad = "error" in res;
-  $("error").hidden = !bad; $("answer").hidden = bad; $("b-copy").disabled = bad || why;
+  const mine = ++run, engine = why ? "recur" : $("engine").value;
+  $("error").hidden = !bad; $("answer").hidden = bad; $("b-copy").disabled = bad || why; $("note").hidden = true;
   if (bad) {
     $("errtext").textContent = res.error;
     $("mark").textContent = res.mark; $("mark").hidden = !res.mark;
@@ -412,14 +421,33 @@ function solve() {
   $("whytext").hidden = !why; $("results").hidden = why;
   $("cli").textContent = commandLine(why);
   if (why) { $("whytext").textContent = res.why; return; }
-  const zoned = res.rows.some(r => r[3]);
+  let shown = res.rows, differs = [];
+  if (engine !== "recur") {
+    let alt;
+    $("note").textContent = "Loading this engine..."; $("note").className = "small dim"; $("note").hidden = false;
+    try { alt = await otherRows(engine, lines() ? "" : $("tz").value.trim()); }
+    catch (e) { alt = { error: e.message }; }
+    if (mine !== run) return;          // the input changed while loading
+    const key = r => r ? r[0] + " " + (r[2] === "all day" ? "00:00" : r[2]) : "";
+    const note = $("note");
+    note.hidden = false;
+    if (alt.error) { shown = []; note.textContent = "This engine could not run the rule. " + alt.error; note.className = "small bad"; }
+    else {
+      shown = alt.rows;
+      differs = shown.map((r, i) => key(r) !== key(res.rows[i]));
+      const n = differs.filter(Boolean).length + Math.max(0, res.rows.length - shown.length);
+      note.textContent = (n ? n + " row(s) differ from recur, marked in red. " : "Same dates as recur. ") + "Times are local; offsets are not compared.";
+      note.className = "small " + (n ? "bad" : "ok");
+    }
+  }
+  const zoned = engine === "recur" && shown.some(r => r[3]);
   $("offhead").hidden = !zoned;
-  $("rows").replaceChildren(...res.rows.map((row, i) => {
-    const tr = el("tr"); tr.append(el("td", i + 1), ...row.slice(0, zoned ? 4 : 3).map(c => el("td", c))); return tr;
+  $("rows").replaceChildren(...shown.map((row, i) => {
+    const tr = el("tr", undefined, differs[i] ? "diff" : ""); tr.append(el("td", i + 1), ...row.slice(0, zoned ? 4 : 3).map(c => el("td", c))); return tr;
   }));
-  $("empty").hidden = res.rows.length > 0;
-  lastDates = res.rows.map(r => [r[0], r[2], r[3]].join(" ").trim()).join("\n");
-  calendar(res.rows);
+  $("empty").hidden = shown.length > 0;
+  lastDates = shown.map(r => [r[0], r[2], r[3] || ""].join(" ").trim()).join("\n");
+  calendar(shown);
 }
 
 async function proof(args) {
@@ -433,34 +461,37 @@ async function proof(args) {
   setBusy(false);
 }
 
-async function runCompare() {
-  setBusy(true);
-  $("verdict").textContent = "Running..."; $("verdict").className = "";
-  await paint();
-  const on = new Set(["recur", ...[...document.querySelectorAll(".eng:checked")].map(b => b.value)]);
-  let res;
-  try { res = call("compare", ruleText(), $("start").value.trim()); }
-  catch (e) { res = { error: e.message }; }
-  const differs = [], failed = [];
-  ["recur", "reference", "dateutil"].forEach(n => {
-    const col = $("col-" + n), list = col.querySelector("ol");
-    col.classList.toggle("off", !on.has(n));
-    list.replaceChildren();
-    if (!on.has(n) || res.error) return;
-    if (res[n + "_error"]) { list.appendChild(el("li", res[n + "_error"])); failed.push(n); return; }
-    res[n].forEach((d, i) => list.appendChild(el("li", d, d === res.recur[i] ? "" : "diff")));
-    if (JSON.stringify(res[n]) !== JSON.stringify(res.recur)) differs.push(n);
+// Older version and third-party engines load only when first chosen.
+const FIRST = "https://cdn.jsdelivr.net/gh/RAHUL0408-B/recur-precision@1f199e2/recur/";
+const extras = {};
+function loadEngine(name) {
+  if (name === "first") return extras.first ||= (async () => {
+    py.FS.mkdir("/home/pyodide/recur_first");
+    for (const f of ["__init__","budget","calendar_math","engine","errors","model","parser","subdaily","tokenizer","validate","zones"]) {
+      const res = await fetch(FIRST + f + ".py");
+      if (!res.ok) throw new Error("cannot load the first version");
+      py.FS.writeFile(`/home/pyodide/recur_first/${f}.py`, await res.text());
+    }
+  })();
+  if (name === "rrulejs") return extras.rrulejs ||= new Promise((ok, fail) => {
+    const tag = document.createElement("script");
+    tag.src = "https://cdn.jsdelivr.net/npm/rrule@2.8.1/dist/es5/rrule.min.js";
+    tag.integrity = "sha384-/841P5sCxcfR/THAcUhWr9d8zrIF1TPFzXRz8YhqxlPKvyL3tA/Ns4ytyfN5/hZh";
+    tag.crossOrigin = "anonymous";
+    tag.onload = ok; tag.onerror = () => fail(new Error("cannot load rrule.js"));
+    document.head.appendChild(tag);
   });
-  const v = $("verdict");
-  if (res.error) { v.textContent = "recur refuses this input: " + res.error; v.className = "bad"; }
-  else if (differs.length) {
-    v.textContent = differs.join(" and ") + " differs from recur" + (res.known ? ". Documented case " + res.known + " (docs/DIVERGENCES.md)." : ".");
-    v.className = "bad";
-  }
-  else if (failed.length) { v.textContent = failed.join(" and ") + " could not run this rule."; v.className = "bad"; }
-  else if (on.size === 1) { v.textContent = "Tick at least one other engine."; }
-  else { v.textContent = "Same dates from every ticked engine (first 12)."; v.className = "ok"; }
-  setBusy(false);
+  return Promise.resolve();
+}
+async function otherRows(name, tz) {
+  await loadEngine(name);
+  const res = call("other", name, ruleText(), $("start").value.trim(), tz, String(count()));
+  if (res.error || name !== "rrulejs") return res;
+  const o = rrule.RRule.parseString(res.body);
+  o.dtstart = new Date(res.start + "Z");
+  const days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  return { rows: new rrule.RRule(o).all((d, i) => i < count())
+    .map(d => [d.toISOString().slice(0, 10), days[d.getUTCDay()], d.toISOString().slice(11, 16)]) };
 }
 
 function syncForm() {
@@ -472,7 +503,7 @@ function syncForm() {
 }
 function changed() { syncForm(); clearTimeout(timer); timer = setTimeout(solve, 350); }
 ["rule","lines","start","tz","limit","why-date"].forEach(i => $(i).addEventListener("input", changed));
-["format","mode"].forEach(i => $(i).addEventListener("change", changed));
+["format","mode","engine"].forEach(i => $(i).addEventListener("change", changed));
 $("b-run").onclick = solve;
 $("limit").addEventListener("change", () => { $("limit").value = count(); });
 $("b-copy").onclick = async () => {
@@ -482,14 +513,13 @@ $("b-copy").onclick = async () => {
 };
 $("b-self").onclick = () => proof(["selfcheck", "--cases", "60"]);
 $("b-gauntlet").onclick = () => proof(["gauntlet"]);
-$("b-compare").onclick = runCompare;
 document.querySelectorAll("button[data-r]").forEach(c => c.onclick = () => {
   $("rule").value = c.dataset.r;
   $("limit").value = 8;
   if (c.dataset.s) $("start").value = c.dataset.s;
   if (c.dataset.z) $("tz").value = c.dataset.z;
-  $("format").value = "fields"; $("mode").value = "list"; syncForm();
-  if (c.classList.contains("cmp")) return runCompare();
+  $("format").value = "fields"; $("mode").value = "list";
+  $("engine").value = c.classList.contains("cmp") ? "dateutil" : "recur"; syncForm();
   solve();
   $("tool").scrollIntoView();
 });

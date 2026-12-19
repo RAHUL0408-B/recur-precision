@@ -28,3 +28,24 @@ on the D1-D5 cases.
 
 The first command after install writes the cases; the second prints the tally and
 writes every difference to `diffs.json`. rrule.js is not a dependency of recur.
+
+## Scores on the RFC's own examples
+
+The 31 examples in `recur/_vectors.py`, run once through each engine:
+
+| Engine | Matching |
+|---|---|
+| recur (current) | 31 of 31 |
+| recur, first build-night version (commit 1f199e2) | 31 of 31 |
+| brute-force reference | 31 of 31 |
+| python-dateutil 2.9 | 31 of 31 |
+| rrule.js 2.8.1 | 31 of 31 |
+
+All engines pass, so these examples cannot rank them.
+
+## First version against the current one
+
+1,500 random rules, seed 2026. 1,125 were DAILY to YEARLY: 1,124 gave identical
+dates, and 1 is now refused because it can never match (the old version returned
+dates for it). The other 375 were HOURLY, MINUTELY or SECONDLY, which the first
+version did not support (it raised KeyError).
