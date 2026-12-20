@@ -21,7 +21,7 @@ python -m recur selfcheck           # live proof: RFC examples, independent refe
 Python 3.9 or newer. The engine itself imports only the standard library
 (`zoneinfo` needs the `tzdata` package on Windows).
 
-Last full local run: `314 passed, 19 deselected, 1 warning in 27.9s` (the 19 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
+Last full local run: `342 passed, 19 deselected in 23.3s` (the 19 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
 
 ### Use it
 
@@ -121,6 +121,12 @@ Mon 2007-03-12 02:30 -0400
    from the RFC wording and documented each case: [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
 
 Also compared with the JavaScript library rrule.js: no unexplained difference in 1,430 random rules. See [docs/COMPARISON.md](docs/COMPARISON.md).
+
+### Strictness compared with two common libraries
+
+On 14 forbidden or impossible rules (a list we chose, not a random sample),
+recur refused 14, python-dateutil 4 and rrule.js 3. Details and the list:
+[docs/COMPARISON.md](docs/COMPARISON.md).
 
 ## Edge cases covered (each claim points at its test)
 

@@ -49,3 +49,30 @@ All engines pass, so these examples cannot rank them.
 dates, and 1 is now refused because it can never match (the old version returned
 dates for it). The other 375 were HOURLY, MINUTELY or SECONDLY, which the first
 version did not support (it raised KeyError).
+
+## Rules that should be refused
+
+14 rules that RFC 5545 forbids, or that can never produce a date, started at
+2026-01-01 09:00. The list was chosen by us to probe strictness, so it is not a
+random sample; the other libraries are lenient by design.
+
+| Library | Refused |
+|---|---|
+| recur | 14 of 14 (`tests/test_extremes.py`) |
+| python-dateutil 2.9 | 4 of 14 |
+| rrule.js 2.8.1 | 3 of 14 |
+
+    FREQ=DAILY;COUNT=3;UNTIL=20270101T000000
+    FREQ=MONTHLY;BYWEEKNO=20
+    FREQ=DAILY;BYYEARDAY=100
+    FREQ=WEEKLY;BYMONTHDAY=1
+    FREQ=WEEKLY;BYDAY=1MO
+    FREQ=DAILY;BYSETPOS=1
+    FREQ=DAILY;BYHOUR=25
+    FREQ=YEARLY;BYMONTH=13
+    FREQ=MONTHLY;BYDAY=0MO
+    FREQ=DAILY;FOO=1
+    FREQ=DAILY;FREQ=WEEKLY
+    FREQ=DAILY;INTERVAL=0
+    FREQ=MONTHLY;BYDAY=MO;BYSETPOS=0
+    FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30

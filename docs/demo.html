@@ -201,14 +201,14 @@ RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=6</textarea></div>
   <section id="engines">
     <h2>Engines we checked</h2>
     <p class="dim">Pick any of these in the <b>Engine</b> list above and try your own rule. Rows that differ from recur turn red.</p>
-    <div class="box"><table><thead><tr><th>Engine</th><th>RFC examples (31)</th><th>Against current recur, on random rules</th></tr></thead><tbody>
-      <tr><td>recur, current</td><td>31 of 31</td><td>(the baseline)</td></tr>
-      <tr><td>recur, first night</td><td>31 of 31</td><td>1,124 of 1,125 date rules identical; the other one is impossible and is now refused. It had no hourly, minutely or secondly support.</td></tr>
-      <tr><td>Brute-force reference</td><td>31 of 31</td><td>No differences</td></tr>
-      <tr><td>python-dateutil</td><td>31 of 31</td><td>69 of 1,430 differ, all documented</td></tr>
-      <tr><td>rrule.js</td><td>31 of 31</td><td>235 of 1,430 differ, 69 of them the same documented cases; 70 more did not finish in 0.3 s</td></tr>
+    <div class="box"><table><thead><tr><th>Engine</th><th>RFC examples (31)</th><th>Against current recur, on random rules</th><th>Forbidden or impossible rules refused (14)</th></tr></thead><tbody>
+      <tr><td>recur, current</td><td>31 of 31</td><td>(the baseline)</td><td>14</td></tr>
+      <tr><td>recur, first night</td><td>31 of 31</td><td>1,124 of 1,125 date rules identical; the other one is impossible and is now refused. It had no hourly, minutely or secondly support.</td><td>not measured</td></tr>
+      <tr><td>Brute-force reference</td><td>31 of 31</td><td>No differences</td><td>not a validator</td></tr>
+      <tr><td>python-dateutil</td><td>31 of 31</td><td>69 of 1,430 differ, all documented</td><td>4</td></tr>
+      <tr><td>rrule.js</td><td>31 of 31</td><td>235 of 1,430 differ, 69 of them the same documented cases; 70 more did not finish in 0.3 s</td><td>3</td></tr>
     </tbody></table>
-    <p class="small dim" style="margin-top:10px">Every engine passes the RFC examples, so those alone cannot rank them. The differences show up on unusual rules.</p>
+    <p class="small dim" style="margin-top:10px">Every engine passes the RFC examples, so those alone cannot rank them. The differences show up on unusual and bad rules. We chose the 14 bad rules ourselves.</p>
     <div class="row"><button class="cmp" data-r="FREQ=YEARLY;BYWEEKNO=20;COUNT=4" data-s="2024-05-16T09:00">Try a rule where dateutil differs</button></div></div>
   </section>
 
