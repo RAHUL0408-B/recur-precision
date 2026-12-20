@@ -165,9 +165,13 @@ def test_unreachable_setpos_is_rejected_at_once():
     t0 = time.time()
     for rule in ("FREQ=DAILY;BYMONTHDAY=-1,-2;BYSETPOS=-2",
                  "FREQ=DAILY;BYHOUR=9,9;BYSETPOS=2",
-                 "FREQ=WEEKLY;BYDAY=MO;BYSETPOS=8"):
+                 "FREQ=WEEKLY;BYDAY=MO;BYSETPOS=8",
+                 "FREQ=MONTHLY;BYDAY=6MO",           # no sixth Monday
+                 "FREQ=YEARLY;BYMONTH=1;BYDAY=-6FR,7TU"):
         with pytest.raises(ValidationError, match="never match"):
             list(expand(rule, start))
     assert time.time() - t0 < 0.5
+    # a sixth Monday of the YEAR exists
+    assert list(expand("FREQ=YEARLY;BYDAY=6MO;COUNT=1", start)) == [dt.datetime(2027, 2, 8, 9)]
     # reachable positions still work
     assert len(list(expand("FREQ=DAILY;BYHOUR=9,17;BYSETPOS=2;COUNT=3", start))) == 3

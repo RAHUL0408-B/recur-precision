@@ -67,6 +67,12 @@ def validate(rule, kind):
         if f is Freq.YEARLY and rule.by_weekno:
             raise ValidationError(
                 "BYDAY with a number is not allowed with BYWEEKNO")
+        # counted inside a month, and no month has a sixth Monday
+        if (f is Freq.MONTHLY or rule.by_month) and all(
+                d.ordinal is not None and abs(d.ordinal) > 5 for d in rule.by_day):
+            raise ValidationError(
+                "this rule can never match: a month has at most five of any "
+                "weekday, so the BYDAY number must be between -5 and 5")
     if rule.by_weekno and f is not Freq.YEARLY:
         raise ValidationError("BYWEEKNO is only allowed with FREQ=YEARLY")
     if rule.by_yearday and f in (Freq.DAILY, Freq.WEEKLY, Freq.MONTHLY):
