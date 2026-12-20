@@ -389,7 +389,7 @@ def solve_ics(text, n):
                              off[:3] + ":" + off[3:5] if off else "", event.summary])
         rows.sort(key=lambda r: (r[0], "" if r[2] == "all day" else r[2]))
         gone = sum(e.cancelled for e in events)
-        sentence = f"{len(events)} event(s) in this calendar"
+        sentence = f"{len(events)} item(s) in this calendar"
         sentence += f", {gone} cancelled." if gone else "."
         sentence += f" Showing the first {min(n, len(rows))} dates."
         return json.dumps({"sentence": sentence, "rows": rows[:n]})

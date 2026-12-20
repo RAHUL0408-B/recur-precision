@@ -1,23 +1,29 @@
 """Read a whole .ics calendar file and list when its events happen.
 
-Handles VEVENT (DTSTART, RRULE, RDATE, EXDATE, RECURRENCE-ID, STATUS,
-SUMMARY, UID) and VTIMEZONE. Other properties and components are not about
+Handles VEVENT, VTODO and VJOURNAL (DTSTART or DUE, RRULE, RDATE, EXDATE,
+RECURRENCE-ID with or without RANGE=THISANDFUTURE, STATUS, SUMMARY, UID) and
+VTIMEZONE. Other properties and components are not about
 when an event starts and are skipped, as RFC 5545 intends. Anything that
 would change the dates and is not supported is refused."""
 import datetime as dt
 import heapq
 from itertools import islice
 
-from .errors import ParseError, ValidationError, ZoneError
+from .errors import BudgetExceededError, ParseError, ValidationError, ZoneError
 from .icalinput import _moment
 from .parser import parse
 from .ruleset import RuleSet
 from .validate import dtstart_kind
 from .vtimezone import VTimezone, block_changes
-from .zones import get_zone, instant
+from .zones import get_zone, instant, resolve_local
 
 MAX_TEXT = 500_000
 MAX_EVENTS = 500
+DATED = ("VEVENT", "VTODO", "VJOURNAL")
+MAX_SHIFT = dt.timedelta(days=366)   # "this and all future" may move this far
+MAX_HELD = 100_000                   # dates held back or skipped while moving
+# Moving by wall-clock time can differ from real time by a clock change.
+SLACK = dt.timedelta(days=2)
 MAX_ZONE_BLOCKS = 100      # STANDARD/DAYLIGHT blocks in the whole file
 
 
@@ -147,6 +153,9 @@ def _times(line, zones):
     """The values of DTSTART, RDATE, EXDATE or RECURRENCE-ID."""
     name, params, value = line
     kind = params.get("VALUE", "DATE-TIME").upper()
+    period = kind == "PERIOD" and name == "RDATE"
+    if period:
+        kind = "DATE-TIME"
     if kind not in ("DATE", "DATE-TIME"):
         raise ValidationError(f"{name};VALUE={ascii(kind)[:20]} is not supported")
     zone = None
@@ -161,6 +170,8 @@ def _times(line, zones):
             zone = zones[tzid]
     out = []
     for item in value.split(","):
+        if period:
+            item = _period_start(item)
         moment = _value(name, item, kind)
         if zone is not None:
             if kind == "DATE" or moment.tzinfo is not None:
@@ -168,6 +179,20 @@ def _times(line, zones):
             moment = moment.replace(tzinfo=zone)
         out.append(moment)
     return out
+
+
+def _period_start(item):
+    """The start of "start/end" or "start/duration"; only the start is a date."""
+    start, slash, end = item.partition("/")
+    if slash and end[:1] in ("P", "+"):
+        body = end.lstrip("+")[1:]
+        ok = body[-1:] in ("W", "D", "H", "M", "S") and \
+            all(c in "0123456789WDTHMS" for c in body)
+    else:
+        ok = bool(slash) and _value("RDATE", end, "DATE-TIME") is not None
+    if not ok:
+        raise ValidationError(f"RDATE period {ascii(item)[:60]} is not start/end")
+    return start
 
 
 def _single(line, zones):
@@ -183,17 +208,78 @@ class Series:
     def __init__(self, uid, summary, ruleset):
         self.uid, self.summary, self.ruleset = uid, summary, ruleset
         self.overrides = {}          # instant of RECURRENCE-ID -> new start or None
+        self.ranges = {}             # the same for RANGE=THISANDFUTURE: a _Shift
         self.cancelled = False
         self.kind = ruleset.kind if ruleset else None
 
     def __iter__(self):
         if self.cancelled:
             return iter(())
-        kept = (x for x in self.ruleset if instant(x) not in self.overrides) \
-            if self.ruleset else iter(())
         moved = sorted((x for x in self.overrides.values() if x is not None),
                        key=instant)
-        return heapq.merge(kept, iter(moved), key=instant)
+        return heapq.merge(self._repeats(), moved, key=instant)
+
+    def _repeats(self):
+        """The pattern's dates, moved by "this and all future" changes. A move
+        can go backwards, so dates wait in a heap until none can precede them."""
+        ranges = sorted(self.ranges.items())
+        earliest = min([dt.timedelta(0)] + [s.delta for _, s in ranges if s])
+        held, shift, done, skipped = [], _Shift.NONE, 0, 0
+        for number, original in enumerate(self.ruleset or ()):
+            key = instant(original)
+            while done < len(ranges) and ranges[done][0] <= key:
+                shift = ranges[done][1]
+                done += 1
+            if shift is None:                      # cancelled from here on
+                if done == len(ranges):
+                    break
+                skipped += 1
+            elif key not in self.overrides:
+                new = shift.apply(original)
+                if new is not None:
+                    heapq.heappush(held, (instant(new), number, new))
+            while held and (not ranges or held[0][0] - key <= earliest - SLACK):
+                yield heapq.heappop(held)[2]
+            if len(held) > MAX_HELD or skipped > MAX_HELD:
+                raise BudgetExceededError("too many dates around a moved range")
+        while held:
+            yield heapq.heappop(held)[2]
+
+
+class _Shift:
+    """How far, in wall-clock time, later occurrences move."""
+
+    def __init__(self, delta, zone=None):
+        self.delta, self.zone = delta, zone
+
+    @classmethod
+    def between(cls, original, start):
+        zone = getattr(start, "tzinfo", None)
+        if zone is not None:
+            original = original.astimezone(zone).replace(tzinfo=None)
+            start = start.replace(tzinfo=None)
+        delta = start - original
+        if abs(delta) > MAX_SHIFT:
+            raise ValidationError("RANGE=THISANDFUTURE moves more than a year")
+        return cls(delta, zone)
+
+    def apply(self, value):
+        """The moved value, or None if it leaves years 1 to 9999."""
+        try:
+            if self.zone is None:
+                return value + self.delta
+            local = value.astimezone(self.zone).replace(tzinfo=None)
+            return resolve_local(local + self.delta, self.zone)
+        except OverflowError:
+            return None
+
+
+class _Unmoved(_Shift):
+    def apply(self, value):
+        return value
+
+
+_Shift.NONE = _Unmoved(dt.timedelta(0))
 
 
 def _summary(event):
@@ -214,9 +300,9 @@ def read_calendar(text):
             tzid, found = _timezone(component)
             changes.setdefault(tzid, []).extend(found)
     zones = {name: VTimezone(name, found) for name, found in changes.items()}
-    events = [c for c in parts if c.name == "VEVENT"]
+    events = [c for c in parts if c.name in DATED]
     if not events:
-        raise ParseError("the calendar has no VEVENT")
+        raise ParseError("the calendar has no VEVENT, VTODO or VJOURNAL")
     if len(events) > MAX_EVENTS:
         raise ParseError(f"more than {MAX_EVENTS} events")
 
@@ -239,11 +325,17 @@ def read_calendar(text):
 
 
 def _master(uid, event, zones):
+    rule_line = event.one("RRULE")
     start_line = event.one("DTSTART")
+    if not start_line and event.name != "VEVENT":
+        if rule_line or event.all("RDATE"):
+            raise ValidationError(f"a repeating {event.name} needs DTSTART")
+        start_line = event.one("DUE")
+        if not start_line:                  # a to-do with no date at all
+            return Series(uid, _summary(event), None)
     if not start_line:
         raise ValidationError("VEVENT without DTSTART")
     start = _single(start_line, zones)
-    rule_line = event.one("RRULE")
     rule = parse(rule_line[2]) if rule_line else None
     rdates = [x for line in event.all("RDATE") for x in _times(line, zones)]
     exdates = [x for line in event.all("EXDATE") for x in _times(line, zones)]
@@ -259,8 +351,9 @@ def _master(uid, event, zones):
 
 def _override(series, uid, event, zones):
     ident = event.one("RECURRENCE-ID")
-    if "RANGE" in ident[1]:
-        raise ValidationError("RECURRENCE-ID with RANGE=THISANDFUTURE is not supported")
+    span = ident[1].get("RANGE")
+    if span is not None and span.upper() != "THISANDFUTURE":
+        raise ValidationError(f"RANGE={ascii(span)[:20]} is not supported")
     if event.one("RRULE"):
         raise ValidationError("a moved occurrence may not have its own RRULE")
     original = _single(ident, zones)
@@ -268,6 +361,8 @@ def _override(series, uid, event, zones):
     start = _single(start_line, zones) if start_line else original
     item = series.get(uid)
     if item is None:                      # only the exception was exported
+        if span:
+            raise ValidationError("RANGE=THISANDFUTURE needs the event it changes")
         item = series[uid] = Series(uid, _summary(event), None)
     for value in (original, start):
         found = dtstart_kind(value)
@@ -275,11 +370,16 @@ def _override(series, uid, event, zones):
             raise ValidationError("a moved occurrence must use the same kind of "
                                   "time as its event")
         item.kind = found
-    if instant(original) in item.overrides:
+    target = item.ranges if span else item.overrides
+    if instant(original) in target:
         raise ValidationError("two changes for the same RECURRENCE-ID")
     status = event.one("STATUS")
     gone = bool(status) and status[2].upper() == "CANCELLED"
-    item.overrides[instant(original)] = None if gone else start
+    if not span:
+        item.overrides[instant(original)] = start if not gone else None
+    else:
+        item.ranges[instant(original)] = (
+            None if gone else _Shift.between(original, start))
 
 
 def upcoming(text, limit=10):

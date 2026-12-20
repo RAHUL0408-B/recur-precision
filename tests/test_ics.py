@@ -152,9 +152,13 @@ def test_zone_with_fixed_offset_and_rdate_changes():
     (cal(DAILY, DAILY), "share the UID"),
     (cal(DAILY + "\nEXRULE:FREQ=DAILY"), "EXRULE"),
     (cal(DAILY + "\nRRULE:FREQ=DAILY"), "more than once"),
-    (cal(DAILY + "\nRDATE;VALUE=PERIOD:20261221T090000Z/PT1H"), "PERIOD"),
-    (cal(DAILY, "UID:a\nRECURRENCE-ID;RANGE=THISANDFUTURE:20261222T090000"),
-     "THISANDFUTURE"),
+    (cal("UID:a\nDTSTART:20261221T090000\nRDATE;VALUE=PERIOD:20261222T090000"),
+     "start/end"),
+    (cal(DAILY + "\nEXDATE;VALUE=PERIOD:20261221T090000/PT1H"), "PERIOD"),
+    (cal(DAILY, "UID:a\nRECURRENCE-ID;RANGE=THISANDPRIOR:20261222T090000"), "RANGE"),
+    (cal("UID:a\nRECURRENCE-ID;RANGE=THISANDFUTURE:20261222T090000"), "needs the event"),
+    (cal(DAILY, "UID:a\nRECURRENCE-ID;RANGE=THISANDFUTURE:20261222T090000\n"
+         "DTSTART:20290101T090000"), "more than a year"),
     (cal(DAILY, "UID:a\nRECURRENCE-ID;VALUE=DATE:20261222"), "same kind"),
     (cal("UID:a\nRECURRENCE-ID;VALUE=DATE:20261222",
          "UID:a\nRECURRENCE-ID:20261223T090000"), "same kind"),
@@ -251,3 +255,87 @@ def test_cli_reports_unreadable_and_bad_files(tmp_path, capsys):
 
 def test_public_names():
     assert recur.read_calendar is read_calendar
+
+
+def change(rid, start=None, future=True, extra=""):
+    span = ";RANGE=THISANDFUTURE" if future else ""
+    lines = f"UID:a\nRECURRENCE-ID{span}:{rid}"
+    if start:
+        lines += f"\nDTSTART:{start}"
+    return lines + extra
+
+
+def test_this_and_future_moves_later_dates():
+    text = cal(DAILY, change("20261223T090000", "20261223T103000"))
+    assert days(only(text)) == ["12-21 09:00", "12-22 09:00", "12-23 10:30", "12-24 10:30"]
+
+
+def test_this_and_future_cancel_ends_an_endless_series():
+    text = cal(DAILY.replace(";COUNT=4", ""),
+               change("20261223T090000", extra="\nSTATUS:CANCELLED"))
+    assert days(only(text), 50) == ["12-21 09:00", "12-22 09:00"]
+
+
+def test_later_change_wins_and_single_change_wins_over_range():
+    text = cal(DAILY.replace("COUNT=4", "COUNT=6"),
+               change("20261222T090000", "20261222T100000"),
+               change("20261225T090000", "20261225T110000"),
+               change("20261223T090000", "20261223T150000", future=False))
+    assert days(only(text)) == ["12-21 09:00", "12-22 10:00", "12-23 15:00",
+                                "12-24 10:00", "12-25 11:00", "12-26 11:00"]
+
+
+def test_moving_backwards_still_gives_sorted_dates():
+    text = cal(DAILY.replace("COUNT=4", "COUNT=8"),
+               change("20261226T090000", "20261220T080000"))
+    got = days(only(text), 20)
+    assert got == sorted(got) and got[0] == "12-20 08:00" and len(got) == 8
+
+
+def test_this_and_future_keeps_the_wall_clock_across_a_clock_change():
+    start = "TZID=Europe/Paris:202703"
+    text = cal(f"UID:a\nDTSTART;{start}26T090000\nRRULE:FREQ=DAILY;COUNT=4",
+               f"UID:a\nRECURRENCE-ID;RANGE=THISANDFUTURE;{start}27T090000\n"
+               f"DTSTART;{start}27T100000")
+    got = [(x.hour, x.utcoffset().seconds // 3600) for x in only(text)]
+    assert got == [(9, 1), (10, 1), (10, 2), (10, 2)]
+
+
+def test_this_and_future_matches_a_plain_sort_on_random_changes():
+    rng = random.Random(7529)
+    base = dt.datetime(2026, 1, 1, 9)
+    stamp = "{:%Y%m%dT%H%M%S}".format
+    for _ in range(200):
+        originals = [base + dt.timedelta(days=i) for i in range(40)]
+        picks = sorted(rng.sample(range(40), 3))
+        shifts = {p: rng.choice([None, *range(-200, 201, 37)]) for p in picks}
+        events = [change(stamp(originals[p]),
+                         None if h is None else stamp(originals[p] + dt.timedelta(hours=h)),
+                         extra="\nSTATUS:CANCELLED" if h is None else "")
+                  for p, h in shifts.items()]
+        expected, hours = [], 0
+        for i, value in enumerate(originals):
+            hours = shifts.get(i, hours)
+            if hours is not None:
+                expected.append(value + dt.timedelta(hours=hours))
+        text = cal(f"UID:a\nDTSTART:{stamp(base)}\nRRULE:FREQ=DAILY;COUNT=40", *events)
+        assert list(only(text)) == sorted(expected), shifts
+
+
+def test_rdate_periods_add_their_start():
+    text = cal("UID:a\nDTSTART:20261221T090000Z\n"
+               "RDATE;VALUE=PERIOD:20261222T100000Z/PT1H,20261223T110000Z/20261223T120000Z")
+    assert days(only(text)) == ["12-21 09:00", "12-22 10:00", "12-23 11:00"]
+
+
+def test_todo_and_journal_components():
+    text = ("BEGIN:VCALENDAR\n"
+            "BEGIN:VTODO\nUID:t\nDUE:20261231T170000\nEND:VTODO\n"
+            "BEGIN:VTODO\nUID:n\nSUMMARY:someday\nEND:VTODO\n"
+            "BEGIN:VJOURNAL\nUID:j\nDTSTART;VALUE=DATE:20261220\nEND:VJOURNAL\n"
+            "END:VCALENDAR\n")
+    due, undated, journal = [list(s) for s in read_calendar(text)]
+    assert due == [dt.datetime(2026, 12, 31, 17)] and undated == []
+    assert journal == [dt.date(2026, 12, 20)]
+    with pytest.raises(ValidationError):
+        read_calendar(text.replace("DUE:20261231T170000", "RRULE:FREQ=DAILY"))

@@ -170,7 +170,7 @@ recur refused 14, python-dateutil 4 and rrule.js 3. Details and the list:
 | Every one of the ~600 IANA zones: a daily series over 400 days never repeats an instant and never drifts off its wall time except inside a real gap (the 800-day, two-times version is `slow`) | `tests/test_zones_dst.py::test_every_iana_zone_daily_never_drifts_or_repeats` |
 | Rules that can never match (30 February, BYSETPOS beyond the period size) are rejected up front | `tests/test_hostile.py::test_unreachable_setpos_is_rejected_at_once` |
 | Metamorphic laws on random rules: COUNT=k is a prefix of the open series; UNTIL = k-th result gives exactly k; DTSTART +400 years gives the same series; UTC equals floating wall times; `to_text()` round-trips; `why` agrees with the engine on every day. A test proves the checker fails when a law is broken | `tests/test_metamorphic.py` |
-| Whole `.ics` files: RRULE, RDATE, EXDATE, moved, cancelled and stand-alone RECURRENCE-ID, all-day events, folded lines, alarms skipped, file size and count limits, 1,500 damaged files raise only `RecurError` | `tests/test_ics.py` |
+| Whole `.ics` files: RRULE, RDATE (also periods), EXDATE, moved, cancelled, stand-alone and this-and-future RECURRENCE-ID, to-dos, journal entries, all-day events, folded lines, alarms skipped, file size and count limits, 1,500 damaged files raise only `RecurError` | `tests/test_ics.py` |
 | A VTIMEZONE for US Eastern under a non-IANA name gives the same times and offsets as the IANA database, including both clock changes and every quarter hour around them | `tests/test_ics.py::test_custom_zone_*` |
 | No secret patterns, key files or large files in the repository | `tests/test_repo_hygiene.py` |
 | CLI: `--limit` capped, error text always ASCII, closed pipe (`| head`) is quiet on Linux and Windows, exit codes | `tests/test_cli.py` |
@@ -178,10 +178,11 @@ recur refused 14, python-dateutil 4 and rrule.js 3. Details and the list:
 ## What it does NOT handle (on purpose, stated so nothing is claimed without proof)
 
 * Gregorian calendar only: no RSCALE / SKIP (RFC 7529), no non-Gregorian or leap months.
-* From `.ics` files it reads events (VEVENT) and their time zones. It does not
-  list to-dos or journal entries, and it refuses `RANGE=THISANDFUTURE`, RDATE
-  periods, EXRULE and more than one RRULE. A VTIMEZONE rule must be yearly and
-  is followed up to the year 2200.
+* From `.ics` files it reads events, to-dos, journal entries and their time
+  zones, start dates only (no durations or end times). It refuses EXRULE, more
+  than one RRULE, and a "this and all future" move of more than a year. A
+  VTIMEZONE rule must be yearly and is followed up to the year 2200. RDATE
+  periods work in whole files, not in pasted lines.
 * Strict where the RFC says "ignore": BYHOUR/BYMINUTE/BYSECOND with a DATE start
   and COUNT together with UNTIL are errors, not silently dropped.
 * Choices the RFC leaves open are listed in [docs/DECISIONS.md](docs/DECISIONS.md);
