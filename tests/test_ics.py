@@ -167,7 +167,7 @@ def test_zone_with_fixed_offset_and_rdate_changes():
     (cal("UID:a\nDTSTART;TZID=Nowhere:20261221T090000"), "no VTIMEZONE"),
     (cal("UID:a\nDTSTART;TZID=Europe/Paris:20261221T090000Z"), "cannot be combined"),
     (cal("UID:a\nDTSTART:20261332T090000"), "not a real date"),
-    (cal(DAILY + ";RSCALE=CHINESE"), "Gregorian"),
+    (cal(DAILY + ";RSCALE=CHINESE"), "CHINESE"),
     (cal(DAILY, zones=EASTERN.replace("-0400", "-4")), "offset"),
     (cal(DAILY, zones=EASTERN.replace("FREQ=YEARLY", "FREQ=DAILY")), "YEARLY"),
     (cal(DAILY, zones="BEGIN:VTIMEZONE\nTZID:x\nEND:VTIMEZONE\n"), "STANDARD"),

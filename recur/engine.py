@@ -10,7 +10,7 @@ from .budget import Budget
 from .calendar_math import (MAX_YEAR, days_in_month, position_in_month,
                             position_in_year, week_info, year_day_numbers)
 from .model import Freq, Rule
-from .parser import parse
+from .rscale import RscaleRule, expand_rscale, parse_rule
 from .errors import ValidationError
 from .validate import dtstart_kind, validate
 from .zones import UTC, instant as _instant, resolve_local
@@ -152,12 +152,15 @@ def expand(rule, dtstart, tz=None, budget=None):
     is known). Raises RecurError subclasses only.
     """
     if isinstance(rule, str):
-        rule = parse(rule)
-    if not isinstance(rule, Rule):
+        rule = parse_rule(rule)
+    if not isinstance(rule, (Rule, RscaleRule)):
         raise ValidationError("rule must be rule text or a parsed Rule")
     if tz is not None and isinstance(dtstart, dt.datetime) and dtstart.tzinfo is None:
         dtstart = dtstart.replace(tzinfo=tz)
     kind = dtstart_kind(dtstart)
+    if isinstance(rule, RscaleRule):
+        yield from expand_rscale(rule, dtstart, kind, budget)
+        return
     validate(rule, kind)
     if rule.freq in (Freq.HOURLY, Freq.MINUTELY, Freq.SECONDLY):
         from .subdaily import expand_subdaily

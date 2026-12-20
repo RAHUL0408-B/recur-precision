@@ -8,6 +8,7 @@ from itertools import islice
 from . import (Budget, BudgetExceededError, RecurError, explain, expand, parse,
                why)
 from .errors import ParseError, pointer
+from .rscale import parse_rule
 from .icalinput import MAX_BLOCK, looks_like_block, parse_event
 from .ics import MAX_TEXT, read_calendar
 from .ruleset import RuleSet
@@ -109,7 +110,7 @@ def cmd_next(a, out):
         if a.exdates or a.rdates:
             print(f"Leaving out {len(a.exdates)} EXDATE value(s), adding "
                   f"{len(a.rdates)} RDATE value(s).", file=out)
-    rule = parse(text)
+    rule = parse_rule(text)
     if a.exdates or a.rdates:
         series = RuleSet(start, rule, rdates=a.rdates, exdates=a.exdates)
     else:
@@ -134,7 +135,7 @@ def cmd_why(a, out):
     day = dt.date.fromisoformat(a.date)
     verdict = why(text, start, day)
     if a.exdates or a.rdates:
-        series = RuleSet(start, parse(text), rdates=a.rdates, exdates=a.exdates)
+        series = RuleSet(start, parse_rule(text), rdates=a.rdates, exdates=a.exdates)
         _adjust(verdict, series, day, a)
     print(verdict, file=out)
 

@@ -13,6 +13,7 @@ from .engine import _Plan, expand
 from .errors import BudgetExceededError
 from .model import Freq
 from .parser import parse
+from .rscale import CALENDARS, RscaleRule, parse_rule
 from .validate import dtstart_kind, validate
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -59,10 +60,32 @@ def _time_phrase(rule):
     return None
 
 
+def _explain_rscale(rule):
+    base = rule.base
+    unit = _UNIT[base.freq]
+    head = f"Every {unit}" if base.interval == 1 else f"Every {base.interval} {unit}s"
+    bits = [f"{head} of the {CALENDARS[rule.calendar].name} calendar"]
+    if rule.months:
+        bits.append("in month " + _join(rule.months))
+    if base.by_monthday:
+        bits.append("on day " + _join(str(d) for d in base.by_monthday)
+                    + " of the month")
+    if rule.skip != "OMIT":
+        way = "earlier" if rule.skip == "BACKWARD" else "later"
+        bits.append(f"moving a missing date {way}")
+    if base.count:
+        bits.append(f"for {base.count} occurrences")
+    if base.until:
+        bits.append(f"until {base.until}")
+    return " ".join(bits) + "."
+
+
 def explain(rule):
     """One sentence describing `rule`."""
     if isinstance(rule, str):
-        rule = parse(rule)
+        rule = parse_rule(rule)
+    if isinstance(rule, RscaleRule):
+        return _explain_rscale(rule)
     unit = _UNIT[rule.freq]
     head = f"Every {unit}" if rule.interval == 1 else f"Every {rule.interval} {unit}s"
     bits = [head]

@@ -11,7 +11,7 @@ from itertools import islice
 
 from .errors import BudgetExceededError, ParseError, ValidationError, ZoneError
 from .icalinput import _moment
-from .parser import parse
+from .rscale import parse_rule
 from .ruleset import RuleSet
 from .validate import dtstart_kind
 from .vtimezone import VTimezone, block_changes
@@ -336,7 +336,7 @@ def _master(uid, event, zones):
     if not start_line:
         raise ValidationError("VEVENT without DTSTART")
     start = _single(start_line, zones)
-    rule = parse(rule_line[2]) if rule_line else None
+    rule = parse_rule(rule_line[2]) if rule_line else None
     rdates = [x for line in event.all("RDATE") for x in _times(line, zones)]
     exdates = [x for line in event.all("EXDATE") for x in _times(line, zones)]
     ruleset = RuleSet(start, rule, rdates=rdates, exdates=exdates,

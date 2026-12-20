@@ -9,7 +9,7 @@ import heapq
 from .budget import Budget
 from .engine import expand
 from .errors import ValidationError
-from .parser import parse
+from .rscale import parse_rule
 from .validate import dtstart_kind
 from .zones import instant
 
@@ -21,7 +21,7 @@ class RuleSet:
             dtstart = dtstart.replace(tzinfo=tz)
         self.kind = dtstart_kind(dtstart)
         self.dtstart = dtstart
-        self.rule = parse(rule) if isinstance(rule, str) else rule
+        self.rule = parse_rule(rule) if isinstance(rule, str) else rule
         self.include_dtstart = include_dtstart
         self.rdates = tuple(self._check(x) for x in rdates)
         self.exdates = frozenset(instant(self._check(x)) for x in exdates)

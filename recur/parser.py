@@ -103,7 +103,7 @@ def parse(text):
     seen = {}
     for name, value, pos in parts:
         if name not in _KNOWN:
-            hint = ("only the Gregorian calendar is supported"
+            hint = ("why and parse read Gregorian rules only; expand reads RSCALE"
                     if name in ("RSCALE", "SKIP") else None)
             raise ParseError(f"unknown rule part {name}", pos, hint)
         if name in seen:
