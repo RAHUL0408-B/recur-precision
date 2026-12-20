@@ -21,7 +21,7 @@ python -m recur selfcheck           # live proof: RFC examples, independent refe
 Python 3.9 or newer. The engine itself imports only the standard library
 (`zoneinfo` needs the `tzdata` package on Windows).
 
-Last full local run: `439 passed, 27 deselected in 36.6s` (the 27 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
+Last full local run: `440 passed, 27 deselected in 44.2s` (the 27 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
 
 ### Use it
 
@@ -35,7 +35,7 @@ Fri 2026-04-24 09:00:00 +05:30
 
 $ python -m recur why "FREQ=MONTHLY;BYDAY=-1FR" 2026-02-20 --start 2026-01-01T09:00
 NO
-  Friday is the 3rd / 2nd to last Friday of the month, which BYDAY does not allow
+  this is the 3rd Friday of the month (the 2nd to last one), which BYDAY does not allow
 
 $ python -m recur why "FREQ=MONTHLY;BYDAY=-1FR" 2026-02-27 --start 2026-01-01T09:00
 YES

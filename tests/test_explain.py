@@ -52,3 +52,9 @@ def test_why_never_leaks_other_errors():
             why(rule, S, dt.date(2026, 3, 1))
         except recur.RecurError:
             pass
+
+
+def test_why_byday_reads_as_a_sentence():
+    text = str(why("FREQ=MONTHLY;BYDAY=-1FR", dt.datetime(2026, 1, 1, 9), dt.date(2026, 2, 20)))
+    assert ("this is the 3rd Friday of the month (the 2nd to last one), "
+            "which BYDAY does not allow") in text

@@ -156,8 +156,9 @@ def _detail(plan, part, d):
                 f"BYMONTHDAY={','.join(map(str, sorted(plan.monthdays)))}")
     if part == "BYDAY":
         pos, neg = (position_in_month(d) if plan.ordinal_in_month else position_in_year(d))
-        return (f"{_DAYS[d.weekday()]} is the {_ord(pos)} / {_ord(neg)} {_DAYS[d.weekday()]} "
-                f"of the {'month' if plan.ordinal_in_month else 'year'}, which BYDAY does not allow")
+        return (f"this is the {_ord(pos)} {_DAYS[d.weekday()]} of the "
+                f"{'month' if plan.ordinal_in_month else 'year'} (the {_ord(neg)} one), "
+                "which BYDAY does not allow")
     if part == "DTSTART-WEEKDAY":
         return (f"no weekday was given, so the weekday of DTSTART "
                 f"({_DAYS[plan.default_weekday]}) is used, but {d} is a {_DAYS[d.weekday()]}")
