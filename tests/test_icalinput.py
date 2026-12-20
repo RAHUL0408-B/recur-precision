@@ -7,7 +7,7 @@ import pytest
 
 import recur
 from recur import cli
-from recur.errors import pointer
+from recur.errors import ParseError, pointer
 from recur.zones import get_zone
 
 RULE = "RRULE:FREQ=DAILY;COUNT=2"
@@ -45,7 +45,7 @@ def test_rule_line_alone():
     "DTSTART 20261218T090000\n" + RULE,
     "DTSTART:20261218T090000\nDTSTART:20261218T090000\n" + RULE,
     "SUMMARY:x\n" + RULE,
-    " " + RULE + "\nx",
+    "x\n" + RULE,
     RULE + "\n" + "x" * 9000,
 ])
 def test_bad_blocks_raise_only_recur_errors(text):
@@ -95,3 +95,48 @@ def test_cli_points_at_the_bad_part(capsys, text, under):
 def test_pointer_is_ascii_and_cropped():
     out = pointer("A" * 500 + "\u00e9", 500)
     assert out.isascii() and max(len(x) for x in out.splitlines()) <= 74
+
+
+EVENT = ("DTSTART;TZID=Europe/Paris:20261218T090000\n"
+         "RRULE:FREQ=WEEKLY;COUNT=4\n"
+         "EXDATE;TZID=Europe/Paris:20261225T090000\n"
+         "RDATE;TZID=Europe/Paris:20261227T100000,20261228T100000")
+
+
+def test_exdate_and_rdate_lines():
+    event = recur.parse_event(EVENT)
+    assert len(event.exdates) == 1 and len(event.rdates) == 2
+    code, out = _run(EVENT)
+    assert code == 0
+    assert [line[4:14] for line in out.splitlines()] == [
+        "2026-12-18", "2026-12-27", "2026-12-28", "2027-01-01", "2027-01-08"]
+
+
+def test_why_knows_about_exdate_and_rdate():
+    assert _run("why", EVENT, "2026-12-25")[1].startswith("NO")
+    assert "EXDATE removes it" in _run("why", EVENT, "2026-12-25")[1]
+    assert _run("why", EVENT, "2026-12-27")[1].startswith("YES")
+    assert _run("why", EVENT, "2027-01-01")[1].startswith("YES")
+
+
+def test_parse_block_never_drops_exdate():
+    with pytest.raises(ParseError):
+        recur.parse_block(EVENT)
+
+
+def test_folded_lines_are_joined():
+    folded = "DTSTART:20261218T090000\r\nRRULE:FREQ=DA\r\n ILY;COU\r\n\tNT=2\r\n"
+    assert recur.parse_block(folded)[0] == "RRULE:FREQ=DAILY;COUNT=2"
+
+
+@pytest.mark.parametrize("line", [
+    "EXDATE:20261225", "EXDATE:20261225T090000,", "EXDATE;VALUE=PERIOD:20261225T090000",
+    "RDATE:2026", "EXDATEX:20261225T090000", " starts with a space"])
+def test_bad_date_lines(line):
+    with pytest.raises(recur.RecurError):
+        recur.parse_event(line + "\n" + RULE)
+
+
+def test_exdate_of_another_kind_than_dtstart_is_refused():
+    code, _ = _run("DTSTART:20261218T090000\n" + RULE + "\nEXDATE;VALUE=DATE:20261219")
+    assert code == 2

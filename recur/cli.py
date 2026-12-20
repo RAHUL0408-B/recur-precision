@@ -8,7 +8,9 @@ from itertools import islice
 from . import (Budget, BudgetExceededError, RecurError, explain, expand, parse,
                why)
 from .errors import ParseError, pointer
-from .icalinput import MAX_BLOCK, looks_like_block, parse_block
+from .icalinput import MAX_BLOCK, looks_like_block, parse_event
+from .ruleset import RuleSet
+from .zones import instant
 from .zones import get_zone
 
 COMMANDS = {"next", "explain", "why", "selfcheck", "gauntlet"}
@@ -46,16 +48,17 @@ def fmt(value):
 
 
 def read_rule(a):
-    """Turn the rule argument into (rule_text, dtstart or None).
+    """Turn the rule argument into (rule_text, dtstart or None); EXDATE and
+    RDATE lines are kept in a.rdates and a.exdates.
 
     The argument may be a bare rule, 'DTSTART...' plus 'RRULE:...' lines, or
     '-' to read either form from standard input.
     """
     text = sys.stdin.read(MAX_BLOCK + 1) if a.rule == "-" else a.rule
-    a.source = text
+    a.source, a.rdates, a.exdates = text, (), ()
     if not looks_like_block(text):
         return text, None
-    rule, start = parse_block(text)
+    rule, start, a.rdates, a.exdates = parse_event(text)
     a.source = rule
     if start is not None and (getattr(a, "start", None) or getattr(a, "tz", None)):
         raise RecurError("the input already has DTSTART; drop --start and --tz")
@@ -99,8 +102,15 @@ def cmd_next(a, out):
             dt.date.today(), dt.time())
     if a.explain:
         print(explain(text), file=out)
+        if a.exdates or a.rdates:
+            print(f"Leaving out {len(a.exdates)} EXDATE value(s), adding "
+                  f"{len(a.rdates)} RDATE value(s).", file=out)
     rule = parse(text)
-    got = list(islice(expand(rule, start, budget=Budget()), a.limit))
+    if a.exdates or a.rdates:
+        series = RuleSet(start, rule, rdates=a.rdates, exdates=a.exdates)
+    else:
+        series = expand(rule, start, budget=Budget())
+    got = list(islice(series, a.limit))
     if a.json:
         json.dump([g.isoformat() for g in got], out, indent=1)
         print(file=out)
@@ -117,7 +127,33 @@ def cmd_why(a, out):
         if not a.start:
             raise RecurError("why needs --start or a DTSTART line")
         start = parse_start(a.start, a.tz)
-    print(why(text, start, dt.date.fromisoformat(a.date)), file=out)
+    day = dt.date.fromisoformat(a.date)
+    verdict = why(text, start, day)
+    if a.exdates or a.rdates:
+        series = RuleSet(start, parse(text), rdates=a.rdates, exdates=a.exdates)
+        _adjust(verdict, series, day, a)
+    print(verdict, file=out)
+
+
+def _adjust(verdict, series, day, a):
+    """Correct why()'s answer for EXDATE and RDATE on that day."""
+    def on_day(values):
+        return [v for v in values
+                if (v.date() if isinstance(v, dt.datetime) else v) == day]
+    removed = {instant(v) for v in a.exdates}
+    if on_day(a.rdates) and any(instant(v) not in removed for v in on_day(a.rdates)):
+        verdict.occurs = True
+        verdict.lines.append("RDATE adds this day")
+    elif on_day(a.exdates) and verdict.occurs:
+        left = False
+        for item in series:
+            found = item.date() if isinstance(item, dt.datetime) else item
+            if found >= day:
+                left = found == day
+                break
+        if not left:
+            verdict.occurs = False
+            verdict.lines.append("EXDATE removes it")
 
 
 def cmd_selfcheck(a, out):
@@ -143,6 +179,12 @@ def cmd_selfcheck(a, out):
         for text, start, mine, ref in bad[:3]:
             print(f"        {text} @ {start}\n          engine   {mine}\n"
                   f"          reference {ref}", file=out)
+    n, skipped, bad = _fuzz.compare_zoned_to_reference(a.seed, a.cases)
+    line("engine vs reference in time zones (DST)", not bad,
+         f"{n} random rules, {len(bad)} differences ({skipped} skipped)")
+    for text, start, mine, ref in bad[:3]:
+        print(f"        {text} @ {start}\n          engine   {mine}\n"
+              f"          reference {ref}", file=out)
     cases = _gauntlet.CASES
     times = []
     for label, rule, start in cases:

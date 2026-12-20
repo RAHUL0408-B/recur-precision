@@ -16,6 +16,6 @@ __all__ += ["RuleSet"]
 from .explain import explain, why  # noqa: E402
 
 __all__ += ["explain", "why"]
-from .icalinput import parse_block  # noqa: E402
+from .icalinput import Event, parse_block, parse_event  # noqa: E402
 
-__all__ += ["parse_block"]
+__all__ += ["parse_block", "parse_event", "Event"]
