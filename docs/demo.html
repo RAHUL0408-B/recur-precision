@@ -137,7 +137,8 @@
       <div class="picks">
         <div><label for="format">Input format</label><select id="format">
           <option value="fields">Separate fields</option>
-          <option value="lines">iCalendar lines</option></select></div>
+          <option value="lines">iCalendar lines</option>
+          <option value="ics">Whole .ics calendar file</option></select></div>
         <div><label for="mode">Mode</label><select id="mode">
           <option value="list">List the dates</option>
           <option value="why">Why is a date in or out?</option></select></div>
@@ -153,6 +154,30 @@
         <textarea id="lines" rows="4" spellcheck="false" maxlength="8192">DTSTART;TZID=Europe/Paris:20261218T090000
 RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=6
 EXDATE;TZID=Europe/Paris:20261225T090000</textarea></div>
+      <div id="ics-box" hidden>
+        <label for="ics-file">Choose an .ics file (it is read here and never uploaded)</label><input id="ics-file" type="file" accept=".ics,text/calendar">
+        <label for="ics" style="margin-top:8px">or edit the calendar text</label>
+        <textarea id="ics" rows="10" spellcheck="false">BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:1
+SUMMARY:Team stand-up
+DTSTART;TZID=Europe/Paris:20261221T093000
+RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=8
+EXDATE;TZID=Europe/Paris:20261225T093000
+END:VEVENT
+BEGIN:VEVENT
+UID:1
+RECURRENCE-ID;TZID=Europe/Paris:20261223T093000
+DTSTART;TZID=Europe/Paris:20261223T140000
+END:VEVENT
+BEGIN:VEVENT
+UID:2
+SUMMARY:Rent
+DTSTART;VALUE=DATE:20270101
+RRULE:FREQ=MONTHLY;COUNT=3
+END:VEVENT
+END:VCALENDAR</textarea></div>
       <div class="fields">
         <div class="f"><label for="start">Starts on (local time)</label><input id="start" class="mono" value="2026-01-01T09:00" spellcheck="false"></div>
         <div class="f"><label for="tz">Time zone</label><input id="tz" class="mono" value="Asia/Kolkata" list="zones" spellcheck="false">
@@ -173,7 +198,7 @@ EXDATE;TZID=Europe/Paris:20261225T090000</textarea></div>
       <p id="note" class="small" aria-live="polite" hidden></p>
       <pre id="whytext" hidden></pre>
       <div class="results" id="results">
-        <div class="box"><table><thead><tr><th>#</th><th>Date</th><th>Day</th><th>Time</th><th id="offhead">UTC offset</th></tr></thead><tbody id="rows"></tbody></table>
+        <div class="box"><table><thead><tr><th>#</th><th>Date</th><th>Day</th><th>Time</th><th id="offhead">UTC offset</th><th id="evhead" hidden>Event</th></tr></thead><tbody id="rows"></tbody></table>
           <p class="small dim" id="empty" hidden>No occurrences.</p></div>
         <div class="box" id="cal" aria-label="Calendar view"></div>
       </div>
@@ -232,7 +257,7 @@ EXDATE;TZID=Europe/Paris:20261225T090000</textarea></div>
   </section>
 
 </main>
-<footer>RightDay (recur engine), MIT license. Gregorian calendar; one event rule at a time, not whole .ics files.</footer>
+<footer>RightDay (recur engine), MIT license. Gregorian calendar only.</footer>
 </div>
 
 <script>
@@ -287,6 +312,7 @@ function setBusy(on) {
 const paint = () => new Promise(r => setTimeout(r, 30));
 const call = (name, ...args) => { const f = py.globals.get(name); try { return JSON.parse(f(...args)); } finally { f.destroy(); } };
 const lines = () => $("format").value === "lines";
+const ics = () => $("format").value === "ics";
 const count = () => { const n = parseInt($("limit").value, 10); return n >= 1 ? Math.min(n, 200) : 8; };
 const ruleText = () => (lines() ? $("lines").value : $("rule").value).trim();
 
@@ -348,6 +374,31 @@ def solve(text, start, tz, n, day):
         if isinstance(e, recur.ParseError) and e.position is not None:
             mark = pointer(getattr(e, "source", rule), e.position)
         return json.dumps({"error": str(e), "mark": mark})
+
+def solve_ics(text, n):
+    """Every event of a calendar file, merged and sorted by local date and time."""
+    try:
+        n = max(1, min(int(n), 200))
+        events = recur.read_calendar(text)
+        rows = []
+        for event in events:
+            for d in itertools.islice(event, n):
+                timed = hasattr(d, "hour")
+                off = d.strftime("%z") if timed else ""
+                rows.append([d.strftime("%Y-%m-%d"), d.strftime("%A"), d.strftime("%H:%M") if timed else "all day",
+                             off[:3] + ":" + off[3:5] if off else "", event.summary])
+        rows.sort(key=lambda r: (r[0], "" if r[2] == "all day" else r[2]))
+        gone = sum(e.cancelled for e in events)
+        sentence = f"{len(events)} event(s) in this calendar"
+        sentence += f", {gone} cancelled." if gone else "."
+        sentence += f" Showing the first {min(n, len(rows))} dates."
+        return json.dumps({"sentence": sentence, "rows": rows[:n]})
+    except Exception as e:
+        mark = ""
+        if isinstance(e, recur.ParseError) and e.position is not None and getattr(e, "source", None):
+            mark = pointer(e.source, e.position)
+        hint = getattr(e, "hint", None)
+        return json.dumps({"error": str(e) if not hint or hint in str(e) else f"{e} ({hint})", "mark": mark})
 
 def run_cli(args_json):
     out, err = io.StringIO(), io.StringIO()
@@ -429,6 +480,7 @@ function calendar(rows) {
 }
 
 function commandLine(why) {
+  if (ics()) return "python -m recur ics your-calendar.ics --limit " + count();
   const q = s => "'" + s.replace(/'/g, "'\\''") + "'";
   const parts = ["python -m recur", why ? "why" : "next", q(ruleText())];
   if (why) parts.push($("why-date").value);
@@ -444,8 +496,9 @@ let run = 0;
 async function solve() {
   if (!py || $("b-run").disabled) return;
   const why = $("mode").value === "why";
-  const res = call("solve", ruleText(), $("start").value.trim(), lines() ? "" : $("tz").value.trim(),
-                   String(count()), why ? $("why-date").value : "");
+  const res = ics() ? call("solve_ics", $("ics").value, String(count()))
+    : call("solve", ruleText(), $("start").value.trim(), lines() ? "" : $("tz").value.trim(),
+           String(count()), why ? $("why-date").value : "");
   const bad = "error" in res;
   const mine = ++run, engine = why ? "recur" : $("engine").value;
   $("error").hidden = !bad; $("answer").hidden = bad; $("b-copy").disabled = bad || why; $("note").hidden = true;
@@ -478,9 +531,11 @@ async function solve() {
     }
   }
   const zoned = engine === "recur" && shown.some(r => r[3]);
-  $("offhead").hidden = !zoned;
+  $("offhead").hidden = !zoned; $("evhead").hidden = !ics();
   $("rows").replaceChildren(...shown.map((row, i) => {
-    const tr = el("tr", undefined, differs[i] ? "diff" : ""); tr.append(el("td", i + 1), ...row.slice(0, zoned ? 4 : 3).map(c => el("td", c))); return tr;
+    const tr = el("tr", undefined, differs[i] ? "diff" : ""); tr.append(el("td", i + 1), ...row.slice(0, zoned ? 4 : 3).map(c => el("td", c)));
+    if (ics()) tr.append(el("td", row[4]));
+    return tr;
   }));
   $("empty").hidden = shown.length > 0;
   lastDates = shown.map(r => [r[0], r[2], r[3] || ""].join(" ").trim()).join("\n");
@@ -532,14 +587,25 @@ async function otherRows(name, tz) {
 }
 
 function syncForm() {
+  // A whole calendar is only listed, and only by the current engine.
+  if (ics()) { $("mode").value = "list"; $("engine").value = "recur"; }
+  $("mode").disabled = $("engine").disabled = ics();
+  $("ics-box").hidden = !ics();
   $("lines-box").hidden = !lines();
-  $("rule-box").hidden = lines();
-  document.querySelectorAll(".fields .f").forEach(f => f.hidden = lines() && /DTSTART/i.test($("lines").value));
+  $("rule-box").hidden = lines() || ics();
+  document.querySelectorAll(".fields .f").forEach(f => f.hidden = ics() || (lines() && /DTSTART/i.test($("lines").value)));
   $("why-box").hidden = $("mode").value !== "why";
   $("b-run").textContent = $("mode").value === "why" ? "Explain this date" : "Show dates";
 }
 function changed() { syncForm(); clearTimeout(timer); timer = setTimeout(solve, 350); }
-["rule","lines","start","tz","limit","why-date"].forEach(i => $(i).addEventListener("input", changed));
+$("ics-file").addEventListener("change", async () => {
+  const file = $("ics-file").files[0];
+  if (!file) return;
+  // One character more than the limit is enough for the reader to refuse it.
+  $("ics").value = await file.slice(0, 2000001).text();
+  changed();
+});
+["rule","lines","ics","start","tz","limit","why-date"].forEach(i => $(i).addEventListener("input", changed));
 ["format","mode","engine"].forEach(i => $(i).addEventListener("change", changed));
 $("b-run").onclick = solve;
 $("limit").addEventListener("change", () => { $("limit").value = count(); });
