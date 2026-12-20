@@ -103,7 +103,9 @@ def parse(text):
     seen = {}
     for name, value, pos in parts:
         if name not in _KNOWN:
-            raise ParseError(f"unknown rule part {name}", pos)
+            hint = ("only the Gregorian calendar is supported"
+                    if name in ("RSCALE", "SKIP") else None)
+            raise ParseError(f"unknown rule part {name}", pos, hint)
         if name in seen:
             raise ParseError(f"{name} appears more than once", pos)
         seen[name] = (value, pos)
