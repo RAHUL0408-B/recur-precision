@@ -106,3 +106,68 @@ def compare_engine_to_reference(seed, cases, subdaily=False):
         if mine != ref:
             bad.append((text, start, mine[:4], ref[:4]))
     return compared, skipped, bad
+
+
+ZONES = ["America/New_York", "Europe/London", "Europe/Dublin", "America/Havana",
+         "America/Santiago", "Australia/Lord_Howe", "Antarctica/Troll",
+         "Africa/Casablanca", "Asia/Kolkata", "Pacific/Apia"]
+
+
+def _own_resolve(naive, zone):
+    """RFC 5545 3.3.5 written a second way, without recur.zones: try the
+    offsets in force a day before and a day after, keep those that convert
+    back to the same wall time, take the earliest; in a gap use the offset
+    from before it. Returns the instant as naive UTC."""
+    day = dt.timedelta(days=1)
+    offsets = [(naive + shift).replace(tzinfo=zone).utcoffset() for shift in (-day, day)]
+    real = []
+    for off in offsets:
+        utc = (naive - off).replace(tzinfo=dt.timezone.utc)
+        if utc.astimezone(zone).replace(tzinfo=None) == naive:
+            real.append(naive - off)
+    return min(real) if real else naive - offsets[0]
+
+
+def compare_zoned_to_reference(seed, cases):
+    """DAILY..YEARLY in time zones, near the hours where clocks change.
+    Return (compared, skipped, mismatches) like compare_engine_to_reference."""
+    import dataclasses
+    import random
+    from itertools import islice
+    from zoneinfo import ZoneInfo
+    from . import Budget, RecurError, expand, parse
+    from ._reference import reference_expand
+    rng = random.Random(seed)
+    compared, skipped, bad = 0, 0, []
+    for _ in range(cases):
+        text = random_rule(rng)
+        zone = ZoneInfo(rng.choice(ZONES))
+        start = random_start(rng).replace(hour=rng.randint(0, 3))
+        rule = dataclasses.replace(parse(text), count=None)
+        try:
+            mine = list(islice(expand(rule, start.replace(tzinfo=zone),
+                                      budget=Budget(60000)), 30))
+        except RecurError:
+            skipped += 1
+            continue
+        ref = reference_expand(
+            rule.freq.name, start, interval=rule.interval, count=40,
+            bymonth=rule.by_month, byweekno=rule.by_weekno,
+            byyearday=rule.by_yearday, bymonthday=rule.by_monthday,
+            byday=[(d.ordinal, d.weekday) for d in rule.by_day],
+            byhour=rule.by_hour, byminute=rule.by_minute,
+            bysecond=rule.by_second, bysetpos=rule.by_setpos, wkst=rule.wkst,
+            limit_days=366 * 60)
+        want = []
+        for naive in ref:
+            moment = _own_resolve(naive, zone)
+            if not want or moment > want[-1]:    # one instant counts once
+                want.append(moment)
+        got = [m.astimezone(dt.timezone.utc).replace(tzinfo=None) for m in mine]
+        horizon = start.replace(year=start.year + 55)
+        got = [g for g in got if g < horizon]
+        want = [w for w in want if w < horizon][:30]
+        compared += 1
+        if got != want:
+            bad.append((text, f"{start} {zone.key}", got[:4], want[:4]))
+    return compared, skipped, bad
