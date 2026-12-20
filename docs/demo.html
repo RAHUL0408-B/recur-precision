@@ -137,7 +137,7 @@
       <div class="picks">
         <div><label for="format">Input format</label><select id="format">
           <option value="fields">Separate fields</option>
-          <option value="lines">iCalendar lines (DTSTART + RRULE)</option></select></div>
+          <option value="lines">iCalendar lines</option></select></div>
         <div><label for="mode">Mode</label><select id="mode">
           <option value="list">List the dates</option>
           <option value="why">Why is a date in or out?</option></select></div>
@@ -149,9 +149,10 @@
           <option value="rrulejs">rrule.js 2.8.1</option></select></div>
       </div>
       <div id="rule-box"><label for="rule">Rule</label><input id="rule" class="mono" value="FREQ=MONTHLY;BYDAY=-1FR" spellcheck="false" autocomplete="off" maxlength="4096"></div>
-      <div id="lines-box" hidden><label for="lines">DTSTART and RRULE lines</label>
-        <textarea id="lines" rows="3" spellcheck="false" maxlength="8192">DTSTART;TZID=Europe/Paris:20261218T090000
-RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=6</textarea></div>
+      <div id="lines-box" hidden><label for="lines">Calendar lines: DTSTART, RRULE, and optionally EXDATE or RDATE</label>
+        <textarea id="lines" rows="4" spellcheck="false" maxlength="8192">DTSTART;TZID=Europe/Paris:20261218T090000
+RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=6
+EXDATE;TZID=Europe/Paris:20261225T090000</textarea></div>
       <div class="fields">
         <div class="f"><label for="start">Starts on (local time)</label><input id="start" class="mono" value="2026-01-01T09:00" spellcheck="false"></div>
         <div class="f"><label for="tz">Time zone</label><input id="tz" class="mono" value="Asia/Kolkata" list="zones" spellcheck="false">
@@ -218,6 +219,7 @@ RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=6</textarea></div>
     <div class="box"><table><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>
       <tr><td>Examples printed in RFC 5545</td><td>31 of 31 match</td></tr>
       <tr><td>1,430 random rules against rrule.js and python-dateutil</td><td>0 unexplained (<a href="https://github.com/RAHUL0408-B/recur-precision/blob/main/docs/COMPARISON.md">details</a>)</td></tr>
+      <tr><td>Separate daylight-saving check, random rules in 10 zones</td><td>0 differences</td></tr>
       <tr><td>Daily series in every IANA time zone</td><td>no drift, no repeated instant</td></tr>
     </tbody></table></div>
     <div class="box">
@@ -230,7 +232,7 @@ RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=6</textarea></div>
   </section>
 
 </main>
-<footer>RightDay (recur engine), MIT license. Gregorian calendar; one rule at a time, not whole .ics files.</footer>
+<footer>RightDay (recur engine), MIT license. Gregorian calendar; one event rule at a time, not whole .ics files.</footer>
 </div>
 
 <script>
@@ -307,25 +309,35 @@ from recur import cli
 from recur.errors import pointer
 
 def read(text, start, tz):
-    """(rule, dtstart) from either input format."""
-    begin = None
+    """(rule, dtstart, rdates, exdates) from either input format."""
+    begin, rdates, exdates = None, (), ()
     if recur.icalinput.looks_like_block(text):
-        text, begin = recur.parse_block(text)
+        text, begin, rdates, exdates = recur.parse_event(text)
     if begin is None:
         begin = cli.parse_start(start, tz or None)
-    return text, begin
+    return text, begin, rdates, exdates
 
 def solve(text, start, tz, n, day):
     rule = text
     try:
-        rule, begin = read(text, start, tz)
+        rule, begin, rdates, exdates = read(text, start, tz)
         sentence = recur.explain(rule)
+        if rdates or exdates:
+            sentence += f" Leaving out {len(exdates)} EXDATE date(s), adding {len(rdates)} RDATE date(s)."
         if day:
             import datetime
-            why = str(recur.why(rule, begin, datetime.date.fromisoformat(day)))
+            asked = datetime.date.fromisoformat(day)
+            verdict = recur.why(rule, begin, asked)
+            if rdates or exdates:
+                import argparse
+                series = recur.RuleSet(begin, recur.parse(rule), rdates=rdates, exdates=exdates)
+                cli._adjust(verdict, series, asked, argparse.Namespace(rdates=rdates, exdates=exdates))
+            why = str(verdict)
             return json.dumps({"sentence": sentence, "why": why})
         rows = []
-        for d in itertools.islice(recur.expand(rule, begin), max(1, min(int(n), 200))):
+        series = (recur.RuleSet(begin, recur.parse(rule), rdates=rdates, exdates=exdates)
+                  if rdates or exdates else recur.expand(rule, begin))
+        for d in itertools.islice(series, max(1, min(int(n), 200))):
             timed = hasattr(d, "hour")
             off = d.strftime("%z") if timed else ""
             rows.append([d.strftime("%Y-%m-%d"), d.strftime("%A"), d.strftime("%H:%M") if timed else "all day",
@@ -348,7 +360,9 @@ def run_cli(args_json):
 
 def body_and_local(text, start, tz):
     """Rule text without prefix, and the start as local (floating) time."""
-    text, begin = read(text, start, tz)
+    text, begin, rdates, exdates = read(text, start, tz)
+    if rdates or exdates:
+        raise ValueError("EXDATE and RDATE are only applied by recur, current")
     if text[:6].upper() == "RRULE:":
         text = text[6:]
     if not hasattr(begin, "hour"):

@@ -21,7 +21,7 @@ python -m recur selfcheck           # live proof: RFC examples, independent refe
 Python 3.9 or newer. The engine itself imports only the standard library
 (`zoneinfo` needs the `tzdata` package on Windows).
 
-Last full local run: `342 passed, 19 deselected in 23.3s` (the 19 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
+Last full local run: `357 passed, 27 deselected in 31.0s` (the 27 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
 
 ### Use it
 
@@ -72,8 +72,9 @@ python -m recur 'DTSTART;TZID=Europe/Paris:20261218T090000
 RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=3'
 ```
 
-The same text can come from standard input (`python -m recur -`). One DTSTART
-line and one RRULE line; folded lines and other properties are rejected.
+Add `EXDATE` and `RDATE` lines to skip or add dates. The same text can come from
+standard input (`python -m recur -`). Folded long lines are joined. Other
+properties are rejected rather than ignored.
 A malformed rule or line is shown with `^^^` under the bad part (rules that are
 valid line by line but forbidden together get a message without a mark).
 Tests: `tests/test_icalinput.py`.
@@ -162,15 +163,15 @@ recur refused 14, python-dateutil 4 and rrule.js 3. Details and the list:
 ## What it does NOT handle (on purpose, stated so nothing is claimed without proof)
 
 * Gregorian calendar only: no RSCALE / SKIP (RFC 7529), no non-Gregorian or leap months.
-* It reads one RRULE string. It does not parse whole `.ics` files, VTIMEZONE
-  components, RECURRENCE-ID overrides or multiple RRULEs. DTSTART, RDATE and
-  EXDATE are given through the API.
+* It reads one event's DTSTART, RRULE, EXDATE and RDATE lines. It does not read
+  whole `.ics` files, VTIMEZONE components, RECURRENCE-ID overrides, RDATE
+  periods or more than one RRULE.
 * Strict where the RFC says "ignore": BYHOUR/BYMINUTE/BYSECOND with a DATE start
   and COUNT together with UNTIL are errors, not silently dropped.
 * Choices the RFC leaves open are listed in [docs/DECISIONS.md](docs/DECISIONS.md);
   where dateutil disagrees see [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
-* The independent reference oracle covers floating (no time zone) series. DST behaviour
-  is pinned by explicit tests with RFC examples, not by the oracle.
+* In time zones the brute-force reference is compared for DAILY to YEARLY only;
+  daylight saving for HOURLY, MINUTELY and SECONDLY is pinned by explicit tests.
 * Zone data comes from the installed tz database (`tzdata`); results for far-future
   dates follow its current rules.
 * Search work is bounded (400,000 candidate days without a result by default); a rule that
