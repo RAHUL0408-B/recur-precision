@@ -21,7 +21,7 @@ python -m recur selfcheck           # live proof: RFC examples, independent refe
 Python 3.9 or newer. The engine itself imports only the standard library
 (`zoneinfo` needs the `tzdata` package on Windows).
 
-Last full local run: `357 passed, 27 deselected in 31.0s` (the 27 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
+Last full local run: `403 passed, 27 deselected in 31.8s` (the 27 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
 
 ### Use it
 
@@ -78,6 +78,19 @@ properties are rejected rather than ignored.
 A malformed rule or line is shown with `^^^` under the bad part (rules that are
 valid line by line but forbidden together get a message without a mark).
 Tests: `tests/test_icalinput.py`.
+
+### Read a whole calendar file
+
+```
+python -m recur ics my-calendar.ics --limit 5
+```
+
+It lists the dates of every event, with cancelled dates left out and moved ones
+(`RECURRENCE-ID`) shown at their new time. Time zones defined inside the file
+(`VTIMEZONE`, for names such as Outlook's "Eastern Standard Time") work. In
+Python: `recur.read_calendar(text)` or `recur.upcoming(text)`. The demo page has
+the same thing under "Input format: Whole .ics calendar file".
+Tests: `tests/test_ics.py`.
 
 ## What makes it different
 
@@ -157,15 +170,18 @@ recur refused 14, python-dateutil 4 and rrule.js 3. Details and the list:
 | Every one of the ~600 IANA zones: a daily series over 400 days never repeats an instant and never drifts off its wall time except inside a real gap (the 800-day, two-times version is `slow`) | `tests/test_zones_dst.py::test_every_iana_zone_daily_never_drifts_or_repeats` |
 | Rules that can never match (30 February, BYSETPOS beyond the period size) are rejected up front | `tests/test_hostile.py::test_unreachable_setpos_is_rejected_at_once` |
 | Metamorphic laws on random rules: COUNT=k is a prefix of the open series; UNTIL = k-th result gives exactly k; DTSTART +400 years gives the same series; UTC equals floating wall times; `to_text()` round-trips; `why` agrees with the engine on every day. A test proves the checker fails when a law is broken | `tests/test_metamorphic.py` |
+| Whole `.ics` files: RRULE, RDATE, EXDATE, moved, cancelled and stand-alone RECURRENCE-ID, all-day events, folded lines, alarms skipped, file size and count limits, 1,500 damaged files raise only `RecurError` | `tests/test_ics.py` |
+| A VTIMEZONE for US Eastern under a non-IANA name gives the same times and offsets as the IANA database, including both clock changes and every quarter hour around them | `tests/test_ics.py::test_custom_zone_*` |
 | No secret patterns, key files or large files in the repository | `tests/test_repo_hygiene.py` |
 | CLI: `--limit` capped, error text always ASCII, closed pipe (`| head`) is quiet on Linux and Windows, exit codes | `tests/test_cli.py` |
 
 ## What it does NOT handle (on purpose, stated so nothing is claimed without proof)
 
 * Gregorian calendar only: no RSCALE / SKIP (RFC 7529), no non-Gregorian or leap months.
-* It reads one event's DTSTART, RRULE, EXDATE and RDATE lines. It does not read
-  whole `.ics` files, VTIMEZONE components, RECURRENCE-ID overrides, RDATE
-  periods or more than one RRULE.
+* From `.ics` files it reads events (VEVENT) and their time zones. It does not
+  list to-dos or journal entries, and it refuses `RANGE=THISANDFUTURE`, RDATE
+  periods, EXRULE and more than one RRULE. A VTIMEZONE rule must be yearly and
+  is followed up to the year 2200.
 * Strict where the RFC says "ignore": BYHOUR/BYMINUTE/BYSECOND with a DATE start
   and COUNT together with UNTIL are errors, not silently dropped.
 * Choices the RFC leaves open are listed in [docs/DECISIONS.md](docs/DECISIONS.md);
@@ -180,7 +196,7 @@ recur refused 14, python-dateutil 4 and rrule.js 3. Details and the list:
 
 ## Main decisions
 
-See [docs/DECISIONS.md](docs/DECISIONS.md): 20 numbered decisions, each with the RFC
+See [docs/DECISIONS.md](docs/DECISIONS.md): 29 numbered decisions, each with the RFC
 section or erratum behind it and the test that pins it. Design in one paragraph:
 a hand-written tokenizer (no regular expressions, so no backtracking attacks) feeds a
 validator that applies the RFC's rules table; the engine builds each period's candidate
@@ -195,6 +211,7 @@ recur/_reference.py   independent brute-force oracle (also run by selfcheck)
 recur/_vectors.py     the RFC examples as data
 recur/_metamorphic.py laws that must hold for any correct engine (prefix, UNTIL, 400-year shift, UTC, round trip, why)
 recur/_gauntlet.py    the hostile inputs
+recur/ics.py          whole .ics files; recur/vtimezone.py time zones defined in them
 tests/            pytest suite
 docs/             DECISIONS.md, DIVERGENCES.md
 planning/         pre-kickoff research and plan (contains no project code)
