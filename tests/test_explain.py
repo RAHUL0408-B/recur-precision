@@ -16,7 +16,7 @@ S = dt.datetime(2026, 1, 30, 9, 0)
     ("FREQ=DAILY;COUNT=1", ["for 1 occurrence."]),
     ("FREQ=DAILY;COUNT=5", ["for 5 occurrences."]),
     ("FREQ=DAILY;UNTIL=20261224", ["until 24 December 2026"]),
-    ("FREQ=HOURLY;BYHOUR=9,17", ["at 09:00 and 17:00"]),
+    ("FREQ=HOURLY;BYHOUR=9,17", ["in hour 9 and 17"]),
 ])
 def test_explain(rule, words):
     text = explain(rule)

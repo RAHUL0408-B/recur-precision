@@ -10,10 +10,10 @@ from typing import List
 from .budget import Budget
 from .calendar_math import days_in_month, position_in_month, position_in_year, week_info
 from .engine import _Plan, expand
-from .errors import BudgetExceededError, ValidationError
+from .errors import BudgetExceededError
 from .model import Freq
 from .parser import parse
-from .validate import dtstart_kind
+from .validate import dtstart_kind, validate
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 _MONTHS = ["January", "February", "March", "April", "May", "June", "July",
@@ -41,9 +41,15 @@ def _join(items):
 
 def _time_phrase(rule):
     """'at 09:00 and 17:00', 'at minute 0 and 30', ... or None."""
+    if rule.by_hour and not rule.by_minute:
+        # the minute comes from DTSTART, which is not known here
+        phrase = "in hour " + _join(str(h) for h in rule.by_hour)
+        if rule.by_second:
+            phrase += " at second " + _join(str(x) for x in rule.by_second)
+        return phrase
     if rule.by_hour:
         stamps = [f"{h:02d}:{m:02d}" + (f":{x:02d}" if rule.by_second else "")
-                  for h in rule.by_hour for m in (rule.by_minute or (0,))
+                  for h in rule.by_hour for m in rule.by_minute
                   for x in (rule.by_second or (0,))]
         return "at " + _join(stamps)
     if rule.by_minute:
@@ -84,8 +90,9 @@ def explain(rule):
     if rule.count is not None:
         bits.append(f"for {rule.count} occurrence" + ("" if rule.count == 1 else "s"))
     if rule.until is not None:
-        stamp = "%d %B %Y" + (" %H:%M UTC" if isinstance(rule.until, dt.datetime)
-                              and rule.until_is_utc else "")
+        stamp = "%d %B %Y"
+        if isinstance(rule.until, dt.datetime):
+            stamp += " %H:%M UTC" if rule.until_is_utc else " %H:%M"
         bits.append("until " + rule.until.strftime(stamp))
     return " ".join(bits) + "."
 
@@ -106,8 +113,8 @@ def _period_index(rule, start, day):
     if f is Freq.MONTHLY:
         return (day.year * 12 + day.month) - (start.year * 12 + start.month)
     if f is Freq.WEEKLY:
-        s0 = start - dt.timedelta(days=(start.weekday() - rule.wkst) % 7)
-        return (day - s0).days // 7
+        s0 = start.toordinal() - (start.weekday() - rule.wkst) % 7
+        return (day.toordinal() - s0) // 7
     return (day - start).days
 
 
@@ -135,12 +142,17 @@ def _detail(plan, part, d):
 
 
 def why(rule, dtstart, day, budget_days=200_000):
-    """Explain why `day` is or is not an occurrence of `rule`."""
+    """Explain why `day` is or is not an occurrence of `rule`.
+
+    Raises ValidationError for a rule that expand() would refuse, and
+    BudgetExceededError if more than `budget_days` occurrences lie before
+    `day`: an unfinished search must not be reported as "NO"."""
     if isinstance(rule, str):
         rule = parse(rule)
     if isinstance(day, dt.datetime):
         day = day.date()
     kind = dtstart_kind(dtstart)
+    validate(rule, kind)
     start = dtstart.date() if isinstance(dtstart, dt.datetime) else dtstart
     naive = (dtstart.replace(tzinfo=None) if kind != "date"
              else dt.datetime.combine(dtstart, dt.time()))
@@ -159,19 +171,17 @@ def why(rule, dtstart, day, budget_days=200_000):
     if bad:
         return Verdict(False, [_detail(plan, bad, day)])
     lines.append(f"{_DAYS[day.weekday()]} {day} passes every date filter of the rule")
-    try:
-        for got in expand(rule, dtstart, budget=Budget(budget_days)):
-            g = got.date() if isinstance(got, dt.datetime) else got
-            if g == day:
-                lines.append("it is produced by the rule")
-                return Verdict(True, lines)
-            if g > day:
-                break
-    except BudgetExceededError:
-        lines.append("stopped searching: work budget reached")
-        return Verdict(False, lines)
-    except ValidationError as e:
-        return Verdict(False, [str(e)])
+    for seen, got in enumerate(expand(rule, dtstart, budget=Budget(budget_days))):
+        g = got.date() if isinstance(got, dt.datetime) else got
+        if g == day:
+            lines.append("it is produced by the rule")
+            return Verdict(True, lines)
+        if g > day:
+            break
+        if seen >= budget_days:
+            raise BudgetExceededError(
+                f"{day} is more than {budget_days} occurrences after DTSTART; "
+                "too far to decide")
     if rule.by_setpos:
         lines.append("BYSETPOS keeps only some matches of its period, and this day "
                      "is not one of them")
