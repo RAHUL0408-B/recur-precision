@@ -21,7 +21,7 @@ python -m recur selfcheck           # live proof: RFC examples, independent refe
 Python 3.9 or newer. The engine itself imports only the standard library
 (`zoneinfo` needs the `tzdata` package on Windows).
 
-Last full local run: `403 passed, 27 deselected in 31.8s` (the 27 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
+Last full local run: `439 passed, 27 deselected in 36.6s` (the 27 are long fuzz runs marked `slow`; run them with `pytest -m slow`)
 
 ### Use it
 
@@ -91,6 +91,16 @@ It lists the dates of every event, with cancelled dates left out and moved ones
 Python: `recur.read_calendar(text)` or `recur.upcoming(text)`. The demo page has
 the same thing under "Input format: Whole .ics calendar file".
 Tests: `tests/test_ics.py`.
+
+### Other calendars (RFC 7529 `RSCALE`)
+
+```
+python -m recur 'RSCALE=HEBREW;FREQ=YEARLY;BYMONTH=5L;BYMONTHDAY=8;SKIP=FORWARD' --start 2014-02-08
+```
+
+Yearly and monthly rules in the Gregorian, Hebrew, Ethiopic, Coptic and Islamic
+civil calendars, with `SKIP` for dates that do not exist in some years. `why` does
+not handle these. Tests: `tests/test_rscale.py`.
 
 ## What makes it different
 
@@ -172,12 +182,16 @@ recur refused 14, python-dateutil 4 and rrule.js 3. Details and the list:
 | Metamorphic laws on random rules: COUNT=k is a prefix of the open series; UNTIL = k-th result gives exactly k; DTSTART +400 years gives the same series; UTC equals floating wall times; `to_text()` round-trips; `why` agrees with the engine on every day. A test proves the checker fails when a law is broken | `tests/test_metamorphic.py` |
 | Whole `.ics` files: RRULE, RDATE (also periods), EXDATE, moved, cancelled, stand-alone and this-and-future RECURRENCE-ID, to-dos, journal entries, all-day events, folded lines, alarms skipped, file size and count limits, 1,500 damaged files raise only `RecurError` | `tests/test_ics.py` |
 | A VTIMEZONE for US Eastern under a non-IANA name gives the same times and offsets as the IANA database, including both clock changes and every quarter hour around them | `tests/test_ics.py::test_custom_zone_*` |
+| Hebrew, Ethiopic, Coptic and Islamic civil month starts and lengths equal ICU's (from Node.js) for every month 1900-2200 | `tests/test_rscale.py::test_every_month_1900_to_2200_matches_icu` |
+| RFC 7529 examples (Ethiopic 13th month, Hebrew leap month, Gregorian leap day); SKIP both ways; RSCALE=GREGORIAN equals the main engine on 300 random rules | `tests/test_rscale.py` |
 | No secret patterns, key files or large files in the repository | `tests/test_repo_hygiene.py` |
 | CLI: `--limit` capped, error text always ASCII, closed pipe (`| head`) is quiet on Linux and Windows, exit codes | `tests/test_cli.py` |
 
 ## What it does NOT handle (on purpose, stated so nothing is claimed without proof)
 
-* Gregorian calendar only: no RSCALE / SKIP (RFC 7529), no non-Gregorian or leap months.
+* `RSCALE` is limited to the five arithmetic calendars above, `FREQ=YEARLY` or
+  `MONTHLY`, and `BYMONTH` / `BYMONTHDAY`. Chinese and other astronomical
+  calendars are refused, and so is Islamic by moon sighting.
 * From `.ics` files it reads events, to-dos, journal entries and their time
   zones, start dates only (no durations or end times). It refuses EXRULE, more
   than one RRULE, and a "this and all future" move of more than a year. A
@@ -212,6 +226,7 @@ recur/_reference.py   independent brute-force oracle (also run by selfcheck)
 recur/_vectors.py     the RFC examples as data
 recur/_metamorphic.py laws that must hold for any correct engine (prefix, UNTIL, 400-year shift, UTC, round trip, why)
 recur/_gauntlet.py    the hostile inputs
+recur/rscale.py       repeat rules in other calendars (RFC 7529)
 recur/ics.py          whole .ics files; recur/vtimezone.py time zones defined in them
 tests/            pytest suite
 docs/             DECISIONS.md, DIVERGENCES.md
