@@ -7,6 +7,7 @@ import datetime as dt
 
 from .budget import Budget
 from .engine import _Plan, _setpos
+from .errors import ValidationError
 from .model import Freq
 from .zones import UTC, instant as _instant, resolve_local
 
@@ -25,7 +26,12 @@ def expand_subdaily(rule, dtstart, kind, budget):
     until = rule.until
     if until is not None and kind == "aware":
         until = until.replace(tzinfo=UTC)
-    base_utc = resolve_local(naive_start, zone).astimezone(UTC) if zone else None
+    try:
+        base_utc = resolve_local(naive_start, zone).astimezone(UTC) if zone else None
+    except OverflowError:
+        raise ValidationError(
+            "DTSTART is outside the range of UTC (years 1 to 9999), so a "
+            "sub-daily series cannot be counted from it") from None
     emitted, last, k = 0, None, 0
     while True:
         try:
@@ -35,8 +41,8 @@ def expand_subdaily(rule, dtstart, kind, budget):
         except (OverflowError, ValueError):
             return
         k += 1
-        if until is not None and (local.replace(tzinfo=None) >
-                                  (until.replace(tzinfo=None) + dt.timedelta(days=2))):
+        if until is not None and \
+                local - until.replace(tzinfo=None) > dt.timedelta(days=2):
             return
         budget.spend(1)
         # BYxxx parts of the same or longer period LIMIT; shorter ones EXPAND
@@ -57,9 +63,8 @@ def expand_subdaily(rule, dtstart, kind, budget):
             secs = seconds or [local.second]
             src = real if zone else local
             cands = [src.replace(minute=m, second=s) for m in mins for s in secs]
-        order = (lambda x: x.astimezone(UTC)) if zone else (lambda x: x)
         if rule.by_setpos:
-            cands = _setpos(sorted(cands, key=order), rule.by_setpos)
+            cands = _setpos(sorted(cands, key=_instant), rule.by_setpos)
         for c in cands:
             if c.replace(tzinfo=None) < naive_start:
                 continue

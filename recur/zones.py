@@ -36,13 +36,20 @@ def get_zone(name):
 def resolve_local(naive, tz):
     """Attach `tz` to a naive wall-clock time using the RFC policy."""
     aware = naive.replace(tzinfo=tz, fold=0)
-    return aware.astimezone(UTC).astimezone(tz)
+    try:
+        return aware.astimezone(UTC).astimezone(tz)
+    except OverflowError:
+        # First or last hours of Python's calendar: UTC falls outside years
+        # 1..9999. No zone has a clock change there, so nothing to adjust.
+        return aware
 
 
 def instant(value):
-    """UTC instant of an aware datetime. Comparing two datetimes of the SAME
-    zone ignores `fold` in Python, so the second 01:30 of a DST overlap would
-    look equal to the first; comparing UTC instants does not."""
+    """Sort key for the moment a value stands for. Comparing two datetimes of
+    the SAME zone ignores `fold` in Python, so the second 01:30 of a DST
+    overlap would look equal to the first; this does not. For aware values it
+    is the time since 0001-01-01 UTC, which (unlike astimezone) cannot
+    overflow at the ends of the calendar."""
     if isinstance(value, dt.datetime) and value.tzinfo is not None:
-        return value.astimezone(UTC)
+        return value.replace(tzinfo=None) - dt.datetime.min - value.utcoffset()
     return value

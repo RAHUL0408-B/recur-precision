@@ -97,10 +97,13 @@ def _period_days(rule, plan, start, k):
             d = start.date() + dt.timedelta(days=n)
             return [d]
         if f is Freq.WEEKLY:
-            first = start.date() - dt.timedelta(
-                days=(start.weekday() - rule.wkst) % 7)
-            first = first + dt.timedelta(days=7 * n)
-            return [first + dt.timedelta(days=i) for i in range(7)]
+            # day numbers, so a week that sticks out of years 1..9999 is
+            # trimmed to the days that exist instead of being dropped
+            first = start.toordinal() - (start.weekday() - rule.wkst) % 7 + 7 * n
+            if first > dt.date.max.toordinal():
+                return None
+            return [dt.date.fromordinal(i) for i in range(first, first + 7)
+                    if 1 <= i <= dt.date.max.toordinal()]
         if f is Freq.MONTHLY:
             m0 = start.year * 12 + start.month - 1 + n
             year, month = divmod(m0, 12)
@@ -181,7 +184,7 @@ def expand(rule, dtstart, tz=None, budget=None):
         k += 1
         if until is not None and days:
             bound = until.date() if isinstance(until, dt.datetime) else until
-            if days[0] > bound + _ONE_DAY:
+            if days[0] - bound > _ONE_DAY:   # subtracting cannot overflow
                 return
         budget.spend(max(len(days), 1))
         # BYSETPOS picks positions from the WHOLE period ("the first weekday
