@@ -19,3 +19,6 @@ __all__ += ["explain", "why"]
 from .icalinput import Event, parse_block, parse_event  # noqa: E402
 
 __all__ += ["parse_block", "parse_event", "Event"]
+from .ics import read_calendar, upcoming  # noqa: E402
+
+__all__ += ["read_calendar", "upcoming"]

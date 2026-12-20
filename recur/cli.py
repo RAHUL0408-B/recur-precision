@@ -9,11 +9,12 @@ from . import (Budget, BudgetExceededError, RecurError, explain, expand, parse,
                why)
 from .errors import ParseError, pointer
 from .icalinput import MAX_BLOCK, looks_like_block, parse_event
+from .ics import MAX_TEXT, read_calendar
 from .ruleset import RuleSet
 from .zones import instant
 from .zones import get_zone
 
-COMMANDS = {"next", "explain", "why", "selfcheck", "gauntlet"}
+COMMANDS = {"next", "explain", "why", "selfcheck", "gauntlet", "ics"}
 MAX_LIMIT = 100_000
 
 
@@ -92,6 +93,9 @@ def build_parser():
     s.add_argument("--seed", type=int, default=2026)
     s.add_argument("--cases", type=int, default=150)
     sub.add_parser("gauntlet", help="run the hostile-input gauntlet")
+    i = sub.add_parser("ics", help="list the dates of every event in an .ics file")
+    i.add_argument("file", help="path to the file, or - for standard input")
+    i.add_argument("--limit", type=_limit, default=10, help="dates per event")
     return p
 
 
@@ -154,6 +158,23 @@ def _adjust(verdict, series, day, a):
         if not left:
             verdict.occurs = False
             verdict.lines.append("EXDATE removes it")
+
+
+def cmd_ics(a, out):
+    try:
+        if a.file == "-":
+            text = sys.stdin.read(MAX_TEXT + 1)
+        else:
+            with open(a.file, encoding="utf-8-sig", newline="") as handle:
+                text = handle.read(MAX_TEXT + 1)
+    except (OSError, UnicodeError) as error:
+        raise RecurError(f"cannot read the calendar: {ascii(str(error))[:200]}") from None
+    for series in read_calendar(text):
+        title = series.summary.encode("ascii", "backslashreplace").decode()
+        title = "".join(ch if ch.isprintable() else " " for ch in title)
+        print(title + ("  (cancelled)" if series.cancelled else ""), file=out)
+        for value in islice(series, a.limit):
+            print("  " + fmt(value), file=out)
 
 
 def cmd_selfcheck(a, out):
@@ -241,6 +262,8 @@ def main(argv=None, out=None):
             cmd_why(a, out)
         elif a.command == "selfcheck":
             return cmd_selfcheck(a, out)
+        elif a.command == "ics":
+            cmd_ics(a, out)
         elif a.command == "gauntlet":
             return cmd_gauntlet(a, out)
     except BudgetExceededError as e:
