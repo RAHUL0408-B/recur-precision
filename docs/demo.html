@@ -8,27 +8,26 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src 'self' https://cdn.jsdelivr.net https://pypi.org https://files.pythonhosted.org; img-src data:; base-uri 'none'; form-action 'none'">
 <title>RightDay: exact dates from calendar repeat rules</title>
 <style>
-  :root { --bg:#fafaf9; --card:#fff; --ink:#1c1917; --dim:#6b6560; --line:#e7e5e4; --soft:#f5f5f4;
-          --accent:#4338ca; --accent-ink:#fff; --hit:#e0e7ff; --ok:#15803d; --bad:#b91c1c;
-          --c1:#4338ca; --c2:#0f766e; --c3:#b45309; }
-  @media (prefers-color-scheme:dark) {
-    :root { --bg:#141312; --card:#1c1b1a; --ink:#f0eeec; --dim:#a8a29e; --line:#33302d; --soft:#232120;
-            --accent:#a5b4fc; --accent-ink:#141312; --hit:#312e81; --ok:#4ade80; --bad:#fca5a5; --c1:#818cf8; --c2:#2dd4bf; --c3:#fbbf24; }
-  }
+  :root { --bg:#fffbea; --card:#fff; --ink:#2b2410; --dim:#6f6340; --line:#f3e2a0; --soft:#fff3bf; --side:#ffd43b; --side-ink:#2b2410;
+          --accent:#7c3aed; --accent-ink:#fff; --hit:#ffe066; --ok:#15803d; --bad:#b91c1c; --c1:#7c3aed; --c2:#0d9488; --c3:#ea580c; }
+  [data-theme="ocean"] { --bg:#eff8ff; --card:#fff; --ink:#0f2433; --dim:#4b6478; --line:#cfe6f7; --soft:#dff0fd; --side:#0e7490; --side-ink:#fff;
+          --accent:#0369a1; --hit:#a5f3fc; --c1:#0369a1; --c2:#0f766e; --c3:#db2777; }
+  [data-theme="dark"] { --bg:#171408; --card:#221e0f; --ink:#f7f2dc; --dim:#bdb18a; --line:#453c1c; --soft:#2e2812; --side:#2a240f; --side-ink:#ffe066;
+          --accent:#facc15; --accent-ink:#1c1700; --hit:#6b5900; --ok:#4ade80; --bad:#fca5a5; --c1:#a78bfa; --c2:#2dd4bf; --c3:#fb923c; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   a { color:var(--accent); }
   code, pre, .mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
 
   nav { position:fixed; inset:0 auto 0 0; width:220px; display:flex; flex-direction:column; padding:22px 14px; overflow-y:auto;
-        background:var(--card); border-right:1px solid var(--line); }
+        background:var(--side); color:var(--side-ink); border-right:1px solid var(--line); }
   nav::before { content:""; position:absolute; inset:0 0 auto 0; height:4px; background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3)); }
   .brand { font-weight:700; font-size:1.35rem; padding:0 10px; }
-  nav small { color:var(--dim); padding:0 10px 14px; }
-  nav h4 { margin:14px 10px 4px; font-size:.75rem; color:var(--dim); font-weight:600; }
-  nav a { color:var(--ink); text-decoration:none; font-size:.93rem; padding:6px 10px; border-radius:6px; }
-  nav a:hover { background:var(--soft); }
-  nav a.on { background:var(--soft); font-weight:600; box-shadow:inset 3px 0 var(--c1); }
+  nav small { color:inherit; opacity:.8; padding:0 10px 14px; }
+  nav h4 { margin:14px 10px 4px; font-size:.75rem; opacity:.7; font-weight:600; }
+  nav a { color:inherit; text-decoration:none; font-size:.93rem; padding:6px 10px; border-radius:6px; }
+  nav a:hover { background:#ffffff40; }
+  nav a.on { background:var(--card); color:var(--ink); font-weight:700; box-shadow:inset 4px 0 var(--c1); }
   .page { margin-left:220px; }
   main { max-width:860px; margin:0 auto; padding:28px 20px 48px; }
   section { padding-top:40px; scroll-margin-top:8px; }
@@ -83,6 +82,17 @@
   .checks input { width:auto; }
   tr.diff td { color:var(--bad); font-weight:700; }
   .ok { color:var(--ok); } .bad { color:var(--bad); }
+  .hero { background:linear-gradient(115deg,#ffd43b,#ffa94d 55%,#ff8787); color:#2b1d00; border-radius:14px; padding:22px 24px; margin-bottom:14px; }
+  .hero p { margin:0 0 8px; } .hero p:last-child { margin:0; } .hero code { background:#ffffff80; padding:0 4px; border-radius:4px; }
+  h2 { border-bottom:4px solid var(--c3); display:inline-block; padding-right:18px; margin-bottom:12px; }
+  #tool > .box { border-top:6px solid var(--c1); box-shadow:0 8px 24px #00000012; }
+  th { background:var(--soft); }
+  #sentence { background:var(--soft); border-left:6px solid var(--c2); border-radius:8px; padding:10px 14px; }
+  .steps .box:nth-child(1) { border-top:6px solid var(--c1); } .steps .box:nth-child(2) { border-top:6px solid var(--c2); } .steps .box:nth-child(3) { border-top:6px solid var(--c3); }
+  .steps .box:nth-child(1) .num { background:var(--c1); color:#fff; } .steps .box:nth-child(2) .num { background:var(--c2); color:#fff; } .steps .box:nth-child(3) .num { background:var(--c3); color:#fff; }
+  button.primary { box-shadow:0 3px 0 #00000030; } button.primary:active { transform:translateY(2px); box-shadow:none; }
+  .theme { margin-top:auto; padding:14px 10px 0; } .theme label { color:inherit; }
+  @media (max-width:900px) { .theme { margin:0 0 0 auto; padding:0; min-width:110px; } .theme label { display:none; } }
   footer { border-top:1px solid var(--line); padding:20px; text-align:center; font-size:.86rem; color:var(--dim); }
 
   @media (max-width:900px) {
@@ -108,15 +118,19 @@
   <a href="#proof">Tests and proof</a>
   <h4>Project</h4>
   <a href="https://github.com/RAHUL0408-B/recur-precision">Source code</a>
+  <div class="theme"><label for="theme">Theme</label><select id="theme">
+    <option value="sunny">Sunny yellow</option><option value="ocean">Ocean blue</option><option value="dark">Dark</option></select></div>
 </nav>
 
 <div class="page">
 <main>
   <section id="tool">
+    <div class="hero">
     <h1>Turn a repeat rule into exact dates</h1>
-    <p class="dim">Type a calendar rule (RFC 5545 <code>RRULE</code>). You get the meaning in plain English and the real dates,
+    <p>Type a calendar rule (RFC 5545 <code>RRULE</code>). You get the meaning in plain English and the real dates,
       with daylight saving handled. It runs inside your browser, so nothing you type is sent to us.</p>
-    <p class="dim">A wrong repeat date usually shows no error: someone just turns up on the wrong day. RightDay refuses input it cannot read exactly, and can tell you why a date is in or out.</p>
+    <p>A wrong repeat date usually shows no error: someone just turns up on the wrong day. RightDay refuses input it cannot read exactly, and can tell you why a date is in or out.</p>
+    </div>
     <p id="status" role="status">Starting Python in your browser (about 10 MB, first visit only)...</p>
 
     <div class="box">
@@ -221,6 +235,15 @@ RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=6</textarea></div>
 
 <script>
 const $ = id => document.getElementById(id);
+// Remembered theme; storage can be blocked, so failures are ignored.
+function setTheme(name) {
+  document.documentElement.dataset.theme = name; $("theme").value = name;
+  try { localStorage.setItem("theme", name); } catch {}
+}
+let saved = "sunny";
+try { saved = localStorage.getItem("theme") || saved; } catch {}
+setTheme(["sunny","ocean","dark"].includes(saved) ? saved : "sunny");
+$("theme").onchange = () => setTheme($("theme").value);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 
 const EXAMPLES = [
